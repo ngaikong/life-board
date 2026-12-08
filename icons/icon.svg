@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="生命棋盤">
+  <rect width="512" height="512" fill="#1b0f3b"/>
+  <circle cx="110" cy="80" r="120" fill="#ff8a4a" fill-opacity=".35"/>
+  <circle cx="420" cy="100" r="110" fill="#5ad7ff" fill-opacity=".35"/>
+  <rect x="70" y="90" width="372" height="340" rx="96" fill="#7CFF3A" stroke="#2b1748" stroke-width="18"/>
+  <ellipse cx="190" cy="180" rx="48" ry="28" fill="#fff" fill-opacity=".55"/>
+  <circle cx="180" cy="250" r="28" fill="#2b1748"/>
+  <circle cx="332" cy="250" r="28" fill="#2b1748"/>
+  <path d="M190 320 Q256 390 322 320" fill="none" stroke="#2b1748" stroke-width="22" stroke-linecap="round"/>
+</svg>
