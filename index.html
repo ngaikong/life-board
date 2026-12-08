@@ -1,0 +1,3521 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1b0f3b" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="生命棋盤" />
+<link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png" />
+<link rel="icon" type="image/png" sizes="48x48" href="icons/icon-48.png" />
+<link rel="apple-touch-icon" href="icons/icon-180.png" />
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg" />
+<link rel="manifest" href="manifest.webmanifest" />
+<meta name="description" content="Conway's Game of Life · 無限棋盤 · 沙盒與挑戰" />
+<title>生命棋盤 · Conway's Game of Life</title>
+<style>
+  :root {
+    --bg: #1b0f3b;
+    --bg-2: #3a1d6e;
+    --panel: #fff6e8;
+    --panel-2: #ffe0a8;
+    --border: #2b1748;
+    --text: #1a0a2e;
+    --muted: #3d2458;
+    --copy: #1a0a2e;
+    --copy-on-dark: #fff6e8;
+    --goal: #0b5c2e;
+    --note: #7a4500;
+    --accent: #ff6b2c;
+    --accent-hover: #ff8a4a;
+    --alive: #7CFF3A;
+    --alive-2: #39d353;
+    --danger: #ff3b5c;
+    --star: #ffd23f;
+    --sky: #5ad7ff;
+    --ink: #1a0a2e;
+    --radius: 22px;
+    --radius-sm: 16px;
+    --touch: 44px;
+    --gap: 10px;
+    --font: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    --shadow: 0 10px 0 #2b1748, 0 18px 40px rgba(20,8,40,.35);
+    --shadow-soft: 0 6px 0 rgba(43,23,72,.25);
+  }
+  * { box-sizing: border-box; }
+  html, body { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    min-height: 100dvh;
+    font-family: var(--font);
+    background:
+      radial-gradient(900px 520px at 15% -5%, #ff8a4a 0%, transparent 55%),
+      radial-gradient(800px 480px at 90% 10%, #5ad7ff 0%, transparent 50%),
+      linear-gradient(165deg, var(--bg-2) 0%, var(--bg) 55%, #12082a 100%);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(1.55rem, 5vw, 2rem);
+    font-weight: 900;
+    letter-spacing: 0.03em;
+    text-align: center;
+    color: #fff7e8;
+    text-shadow: 0 4px 0 #2b1748, 0 8px 18px rgba(0,0,0,.35);
+  }
+  .subtitle {
+    margin: 0 0 18px;
+    color: #e8d7ff;
+    font-size: 0.95rem;
+    text-align: center;
+    font-weight: 650;
+  }
+  .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 1180px;
+    width: 100%;
+  }
+  .board-card {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    box-shadow: var(--shadow);
+    flex: 1 1 560px;
+    min-width: 0;
+    max-width: 820px;
+    position: relative;
+  }
+  .canvas-box {
+    position: relative;
+    width: 100%;
+    height: min(70vh, 620px);
+    min-height: 320px;
+    border-radius: 18px;
+    overflow: hidden;
+    background: linear-gradient(180deg, #7fd9ff 0%, #b8f08a 55%, #ffe28a 100%);
+    border: 3px solid var(--border);
+  }
+  canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    cursor: crosshair;
+    touch-action: none;
+  }
+  canvas.panning { cursor: grabbing; }
+  .overlay {
+    position: absolute;
+    left: 10px;
+    bottom: 8px;
+    pointer-events: none;
+    color: var(--ink);
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    background: rgba(255,246,232,.88);
+    border: 2px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+  .side {
+    flex: 0 1 320px;
+    width: min(320px, 100%);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    box-shadow: var(--shadow-soft);
+  }
+  .panel h2 {
+    margin: 0 0 10px;
+    font-size: 1rem;
+    color: var(--ink);
+    font-weight: 900;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stats div span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .stats div strong {
+    font-size: 1.2rem;
+    font-weight: 900;
+    color: var(--ink);
+  }
+  .stats .full { grid-column: 1 / -1; }
+  .btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+  }
+  button, select {
+    font: inherit;
+    border-radius: 999px;
+    border: 3px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 10px 16px;
+    min-height: var(--touch);
+    min-width: var(--touch);
+    cursor: pointer;
+    font-weight: 800;
+    box-shadow: 0 4px 0 var(--border);
+    transition: transform .12s cubic-bezier(.34,1.56,.64,1), box-shadow .12s ease;
+  }
+  button:hover { transform: translateY(-2px); box-shadow: 0 6px 0 var(--border); background: #ffefc2; }
+  button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--border); }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--border);
+    color: #fff8f0;
+    font-weight: 900;
+  }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { background: #ffd0da; }
+  button.danger:hover { background: #ffb3c0; color: var(--danger); }
+  label.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 8px 0;
+    font-size: 0.9rem;
+  }
+  label.row select { max-width: 190px; }
+  input[type="range"] { width: 140px; }
+  .rules {
+    color: var(--copy);
+    font-size: 0.85rem;
+    line-height: 1.55;
+    margin: 0;
+    font-weight: 700;
+  }
+  .rules code {
+    color: var(--goal);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.82em;
+    font-weight: 800;
+  }
+  .hint { color: var(--copy); font-size: 0.8rem; margin-top: 8px; line-height: 1.5; font-weight: 700; }
+  .rule-grid {
+    display: grid;
+    grid-template-columns: 3.2em repeat(9, 1fr);
+    gap: 4px 2px;
+    align-items: center;
+    justify-items: center;
+    font-size: 0.85rem;
+    margin: 10px 0 6px;
+  }
+  .rule-grid .lbl { justify-self: start; color: var(--muted); }
+  .rule-grid .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .rule-grid input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--alive); cursor: pointer; margin: 0; }
+  .rule-input-row { display: flex; gap: 8px; margin-top: 8px; }
+  .rule-input-row input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: inherit;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    border-radius: 9px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: var(--text);
+    padding: 8px 10px;
+    border: 3px solid var(--border);
+  }
+  .rule-input-row input[type="text"]:focus { outline: none; border-color: var(--accent); }
+  .rule-msg { min-height: 1.2em; font-size: 0.8rem; margin: 6px 0 0; color: var(--muted); }
+  .rule-msg.err { color: var(--danger); }
+  .rule-msg.ok { color: var(--alive); }
+  /* ---------- 模式切換 ---------- */
+  .mode-switch {
+    display: inline-flex;
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: 999px;
+    padding: 4px;
+    gap: 4px;
+    margin: 0 0 16px;
+    box-shadow: var(--shadow-soft);
+  }
+  .mode-switch button {
+    border: none;
+    background: transparent;
+    border-radius: 999px;
+    padding: 10px 22px;
+    min-height: var(--touch);
+    font-size: 1.02rem;
+    font-weight: 800;
+    color: var(--muted);
+    box-shadow: none;
+  }
+  .mode-switch button.active {
+    background: var(--accent);
+    color: #fff8f0;
+    box-shadow: 0 3px 0 var(--border);
+  }
+  .total-stars { color: var(--star); margin-left: 10px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- 關卡 ---------- */
+  /* Dashboard：關卡資訊在棋盤左右兩側，不蓋在棋盤上 */
+  body.challenge-dash-on .wrap {
+    display: grid;
+    grid-template-columns: minmax(148px, 200px) minmax(0, 1fr) minmax(168px, 250px);
+    gap: 12px;
+    align-items: stretch;
+    max-width: none;
+  }
+  .dash-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    background: rgba(255,246,232,.98);
+    border: 3px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px;
+    box-shadow: 0 4px 0 var(--border);
+    color: var(--ink);
+    font-size: 0.88rem;
+    line-height: 1.4;
+  }
+  .dash-panel[hidden] { display: none !important; }
+  .dash-panel .dash-label {
+    margin: 0;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+  .dash-panel .ch-title { font-weight: 900; font-size: 1.02rem; color: var(--copy); margin: 0; }
+  .dash-panel .ch-goal {
+    margin: 0;
+    padding: 8px 10px;
+    background: #fff4d6;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-size: 0.9rem;
+    font-weight: 900;
+    color: var(--copy);
+    line-height: 1.35;
+  }
+  .dash-panel .ch-head-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: auto;
+  }
+  .dash-panel .hud-replay {
+    pointer-events: auto;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 12px;
+    font-size: 0.9rem;
+    white-space: normal;
+  }
+  .dash-panel .hud-playback { background: #7fe3c0; color: #063d2b; }
+  .dash-panel .hud-playback:hover { background: #a6f0d6; }
+  .dash-panel .ch-limit,
+  .dash-panel .ch-prog,
+  .dash-panel .ch-lock {
+    margin: 0;
+    padding: 6px 8px;
+    background: #fff;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    font-size: 0.8rem;
+    font-weight: 800;
+    line-height: 1.35;
+    word-break: break-word;
+  }
+  .dash-panel .ch-prog { color: var(--goal); font-variant-numeric: tabular-nums; }
+  .dash-panel .ch-lock { color: var(--note); font-size: 0.78rem; }
+  .dash-panel .ch-budget {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+  }
+  .dash-panel .ch-budget[hidden] { display: none !important; }
+  .dash-panel .budget-chip {
+    display: block;
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: #e3f6ff;
+    color: #0b2545;
+    border: 2px solid #1d4e89;
+    font-size: 0.84rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+    text-align: left;
+    white-space: normal;
+  }
+  .dash-panel .budget-chip.low { background: #fff0b3; color: #5a3200; border-color: #c77d00; }
+  .dash-panel .budget-chip.none { background: #ffd0da; color: #6e0b22; border-color: #b3173a; }
+  .dash-panel .ch-limit:empty,
+  .dash-panel .ch-prog:empty,
+  .dash-panel .ch-lock:empty { display: none; }
+  @media (max-width: 900px) {
+    body.challenge-dash-on .wrap {
+      grid-template-columns: 1fr 1fr;
+      grid-template-areas:
+        "board board"
+        "left right";
+    }
+    body.challenge-dash-on .board-card { grid-area: board; }
+    body.challenge-dash-on .dash-left { grid-area: left; max-height: 240px; }
+    body.challenge-dash-on .dash-right { grid-area: right; max-height: 240px; }
+  }
+  @media (max-width: 560px) {
+    body.challenge-dash-on .wrap {
+      grid-template-columns: 1fr;
+      grid-template-areas:
+        "board"
+        "right"
+        "left";
+    }
+    body.challenge-dash-on .board-card { grid-area: board; }
+    body.challenge-dash-on .dash-left { grid-area: left; max-height: 200px; }
+    body.challenge-dash-on .dash-right { grid-area: right; max-height: 220px; }
+    .dash-panel .hud-replay { min-height: 40px; font-size: 0.86rem; }
+  }
+  .challenge-hud .ch-title { font-weight: 900; font-size: 1.02rem; color: var(--copy); }
+  .challenge-hud .ch-prog { color: var(--goal); font-weight: 800; font-variant-numeric: tabular-nums; }
+  .challenge-hud .ch-lock { color: var(--note); font-size: 0.8rem; font-weight: 800; }
+  .challenge-hud .ch-head .ch-title { flex: 1 1 auto; min-width: 0; }
+  .challenge-hud .ch-head-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; }
+  .challenge-hud .hud-playback { background: #7fe3c0; color: #063d2b; }
+  .challenge-hud .hud-playback:hover { background: #a6f0d6; }
+  /* 手機：按鈕另起一行，標題保持橫排（避免一字一行） */
+  @media (max-width: 560px) {
+    .challenge-hud .ch-head { flex-wrap: wrap; }
+    .challenge-hud .ch-head .ch-title { flex: 1 1 100%; }
+    .challenge-hud .ch-head-btns { flex: 1 1 100%; justify-content: flex-start; }
+    .challenge-hud .hud-replay { min-height: 40px; padding: 6px 12px; font-size: 0.86rem; }
+  }
+  .challenge-hud .hud-replay {
+    pointer-events: auto;
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 8px 16px;
+    font-size: 0.92rem;
+    white-space: nowrap;
+  }
+  .challenge-hud .ch-budget {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 4px 0 2px;
+  }
+  .challenge-hud .ch-budget[hidden] { display: none; }
+  .challenge-hud .budget-chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #e3f6ff;
+    color: #0b2545;
+    border: 2px solid #1d4e89;
+    font-size: 0.9rem;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+  }
+  .challenge-hud .budget-chip.low { background: #fff0b3; color: #5a3200; border-color: #c77d00; }
+  .challenge-hud .budget-chip.none { background: #ffd0da; color: #6e0b22; border-color: #b3173a; }
+  .challenge-hud .ch-limit { display: inline-block; align-self: flex-start; margin: 2px 0; padding: 1px 8px; border-radius: 999px; background: #fff3c4; color: #7a3e00; border: 1.5px solid #e0a800; font-size: 0.8rem; font-weight: 900; }
+  .ch-info .limit-line { margin: 2px 0 4px; color: #7a3e00; font-weight: 900; }
+  /* 訊息框靠下、不擋棋盤中央；棋盤仍可操作 */
+  .toast {
+    position: absolute;
+    left: auto;
+    right: 10px;
+    top: auto;
+    bottom: 10px;
+    transform: none;
+    width: min(320px, calc(100% - 20px));
+    max-height: min(38vh, 320px);
+    overflow: auto;
+    background: #fff6e8;
+    border: 4px solid var(--border);
+    border-radius: 18px;
+    padding: 12px 12px 10px;
+    text-align: center;
+    box-shadow: 0 6px 0 var(--border), 0 12px 28px rgba(0,0,0,.25);
+    z-index: 5;
+    pointer-events: auto;
+    animation: toast-in .32s cubic-bezier(.34,1.4,.64,1);
+    color: var(--ink);
+  }
+  .toast .toast-dismiss {
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    min-height: 36px;
+    min-width: 36px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.95rem;
+    font-weight: 900;
+    line-height: 1;
+    background: #ffe0b8;
+    color: #5a3200;
+    border: 2px solid var(--border);
+    cursor: pointer;
+  }
+  .toast .toast-dismiss:hover { background: #ffd08a; }
+  @keyframes toast-in {
+    from { opacity: 0; transform: translateY(14px) scale(.94); }
+    to { opacity: 1; transform: none; }
+  }
+  .toast.win { border-color: var(--star); background: linear-gradient(180deg, #fff4b8, #fff6e8); }
+  .toast.lose { border-color: var(--danger); background: linear-gradient(180deg, #ffd0da, #fff6e8); }
+  .toast h3 { margin: 0 28px 4px 0; font-size: 1.35rem; font-weight: 900; }
+  .toast .toast-stars { font-size: 1.6rem; letter-spacing: 3px; color: #e6a800; margin: 2px 0; filter: drop-shadow(0 2px 0 #2b1748); }
+  .toast p { margin: 6px 0 12px; color: var(--text); line-height: 1.5; font-weight: 700; }
+  .toast-why {
+    margin: 0 0 12px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    background: #e3f6ff;
+    border: 3px solid #1d4e89;
+    color: #0b2545;
+    font-weight: 800;
+    line-height: 1.5;
+    text-align: left;
+  }
+  .toast .btns { justify-content: center; gap: var(--gap); }
+  .toast .toast-playback { background: #7fe3c0; color: #063d2b; }
+  .toast .toast-playback:hover { background: #a6f0d6; }
+  [hidden] { display: none !important; }
+  .splash[hidden] { display: none !important; pointer-events: none !important; }
+  .toast[hidden] { display: none !important; pointer-events: none !important; }
+  .side-drawer[hidden] { display: none !important; pointer-events: none !important; }
+  /* 本關說明開著時仍暫停快捷鍵／演化，但不再灰屏擋棋盤；面板靠下可收起 */
+  body.brief-open #challengeInfoPanel {
+    pointer-events: auto !important;
+  }
+
+  .ch-list { display: flex; flex-direction: column; gap: var(--gap); }
+  .ch-item {
+    display: grid;
+    grid-template-columns: 2.4em 1fr auto;
+    gap: 10px;
+    align-items: center;
+    text-align: left;
+    width: 100%;
+    min-height: var(--touch);
+    padding: 12px 14px;
+    border-radius: var(--radius-sm);
+    border: 3px solid var(--border);
+    background: #ffe9c2;
+    box-shadow: 0 4px 0 var(--border);
+    transition: transform .12s cubic-bezier(.34,1.56,.64,1);
+  }
+  .ch-item:hover { transform: translateY(-2px); }
+  .ch-item.active { border-color: var(--accent); background: #ffd0a8; }
+  .ch-item .num {
+    width: 2.2em; height: 2.2em; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #5ad7ff; color: var(--ink); font-weight: 900;
+    border: 3px solid var(--border);
+  }
+  .ch-item.cleared .num { background: var(--alive); color: var(--ink); }
+  .ch-item .name { font-weight: 650; font-size: 1rem; display: block; }
+  .ch-item .goal { color: var(--ink); font-size: 0.84rem; font-weight: 800; display: block; margin-top: 2px; white-space: normal; overflow: visible; }
+  .ch-item .teaser { color: var(--copy); font-size: 0.8rem; font-weight: 700; display: block; margin-top: 2px; }
+  .ch-item .stars { color: var(--star); font-size: 1rem; white-space: nowrap; letter-spacing: 1px; }
+  .ch-info { font-size: 0.92rem; line-height: 1.55; color: var(--copy); font-weight: 700; }
+  .ch-info #chInfoDesc { margin: 0 0 6px; color: var(--copy); font-weight: 700; }
+  .ch-info .howto-line { margin: 0 0 8px; padding: 8px 10px; border-radius: 14px; background: #fff3d6; border: 3px solid var(--border); }
+  .ch-info .goal-line { margin: 0 0 4px; color: var(--goal); font-weight: 900; }
+  .ch-info .stars-line { margin: 0 0 4px; }
+  .ch-info .lock-line { margin: 0 0 8px; }
+  .ch-info .stars-line { color: var(--note); font-weight: 800; }
+  .ch-info .lock-line { color: var(--note); font-size: 0.85rem; font-weight: 800; }
+  .locked-note {
+    color: var(--note);
+    font-size: 0.82rem;
+    font-weight: 800;
+    margin: 6px 0 0;
+  }
+  /* ---------- 啟動畫面 ---------- */
+
+  .mode-switch .mute-btn {
+    margin-left: auto;
+    min-width: var(--touch);
+    font-size: 1.05rem;
+  }
+  .mode-switch .mute-btn[aria-pressed="true"] {
+    opacity: 0.65;
+  }
+  .splash {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+    background:
+      radial-gradient(700px 420px at 20% 10%, #ff8a4a 0%, transparent 55%),
+      radial-gradient(700px 420px at 85% 20%, #5ad7ff 0%, transparent 50%),
+      linear-gradient(165deg, #3a1d6e, #1b0f3b 60%, #12082a);
+    text-align: center;
+  }
+  .splash-logo {
+    width: min(148px, 34vw);
+    height: auto;
+    border-radius: 34px;
+    border: 5px solid #2b1748;
+    box-shadow: 0 10px 0 #2b1748, 0 18px 40px rgba(0,0,0,.35);
+    animation: pop-bounce 1.1s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .splash h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 7vw, 3rem);
+    animation: pop-bounce 1.1s .08s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .splash .subtitle { margin: 0; max-width: 22em; color: #ffe9c8; }
+  .splash .splash-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    justify-content: center;
+    margin-top: 8px;
+    animation: pop-bounce 1.1s .14s cubic-bezier(.34,1.56,.64,1) both;
+  }
+  .splash .splash-actions button {
+    min-width: 148px;
+  }
+  .splash-hint {
+    color: var(--copy-on-dark);
+    font-size: 0.9rem;
+    margin: 0;
+    font-weight: 800;
+    line-height: 1.5;
+    text-shadow: 0 1px 2px rgba(0,0,0,.45);
+    max-width: 28em;
+  }
+  @keyframes pop-bounce {
+    0% { opacity: 0; transform: scale(.6) translateY(24px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @media (max-width: 720px) {
+    .wrap { flex-direction: column; align-items: stretch; }
+    .board-card { max-width: none; }
+    .side { width: 100%; flex: 1 1 auto; }
+    .canvas-box { height: min(58vh, 520px); min-height: 280px; }
+    .mode-switch { width: 100%; max-width: 420px; justify-content: stretch; }
+    .mode-switch button { flex: 1; }
+    /* 手機：主操作區偏下半拇指可及 */
+    .side .panel:first-of-type { order: 0; }
+  }
+  button:disabled, select:disabled, input:disabled { opacity: .45; cursor: not-allowed; }
+  kbd {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.8em;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    padding: 0 4px;
+    color: var(--text);
+  }
+
+  /* ---- 一屏展示：不向下捲 ---- */
+  html, body { height: 100%; }
+  body {
+    overflow: hidden;
+    height: 100dvh;
+  }
+  .app-shell {
+    width: min(1100px, 100%);
+    height: 100%;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 12px;
+  }
+  .topbar h1 {
+    margin: 0;
+    font-size: clamp(1.15rem, 3.6vw, 1.55rem);
+  }
+  .topbar .tag {
+    background: #ffe28a;
+    color: var(--ink);
+    border: 3px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 0.78rem;
+    font-weight: 900;
+    box-shadow: 0 3px 0 var(--border);
+  }
+  .wrap {
+    min-height: 0;
+    height: 100%;
+    max-width: none;
+    align-items: stretch;
+  }
+  .board-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+    max-width: none;
+    flex: 1 1 auto;
+  }
+  .canvas-box {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .dock {
+    background: var(--panel);
+    border: 4px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow-soft);
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .dock-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    justify-content: center;
+  }
+  .dock .stats-inline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-variant-numeric: tabular-nums;
+    font-weight: 800;
+    color: var(--ink);
+    font-size: 0.85rem;
+  }
+  .dock .stats-inline span { color: var(--muted); font-weight: 700; margin-right: 4px; }
+  .dock label.row {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 800;
+  }
+  .dock label.row select, .dock label.row input[type="range"] {
+    max-width: 130px;
+  }
+  .dock button { padding: 8px 12px; }
+  .side-drawer {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    top: auto;
+    bottom: 8px;
+    inset: auto 8px 8px 8px;
+    max-height: min(46%, 360px);
+    overflow: auto;
+    z-index: 4;
+    display: none;
+  }
+  .side-drawer.open { display: block; }
+  .board-card { position: relative; }
+  .toast .bio {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    background: #e8fff0;
+    border: 3px dashed var(--border);
+    border-radius: 16px;
+    color: var(--copy);
+    font-size: 0.88rem;
+    line-height: 1.45;
+    font-weight: 800;
+    text-align: left;
+  }
+
+  .side-drawer {
+    max-height: min(46%, 360px) !important;
+  }
+  .ch-item {
+    grid-template-columns: 2.4em 1fr auto;
+    align-items: start;
+  }
+  .ch-item .name { font-weight: 900; font-size: 1rem; display: block; margin-bottom: 6px; }
+  .ch-item .goal {
+    color: var(--ink);
+    font-size: 0.84rem;
+    font-weight: 800;
+    display: block;
+    margin-top: 2px;
+    line-height: 1.4;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+  }
+  .ch-item .goal-label, .ch-item .bio-label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.02em;
+    margin-bottom: 2px;
+  }
+  .ch-item .goal-label { color: var(--accent); }
+  .ch-item .bio-label { color: var(--goal); }
+  .ch-item .bio-preview {
+    display: block;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    background: #e8fff0;
+    border: 2px dashed #2b1748;
+    color: var(--ink);
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.45;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: unset !important;
+  }
+  .ch-item .stars { align-self: start; margin-top: 2px; }
+  .challenge-hud .ch-goal {
+    white-space: normal !important;
+    overflow: visible !important;
+  }
+  .ch-info .bio-card {
+    margin-top: 8px;
+    padding: 10px 12px;
+    background: #e8fff0;
+    border: 3px dashed var(--border);
+    border-radius: 16px;
+    color: var(--copy);
+    font-size: 0.88rem;
+    font-weight: 800;
+    line-height: 1.45;
+  }
+  .ch-info .bio-card strong {
+    display: block;
+    color: var(--goal);
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+  }
+  .challenge-hud .ch-goal {
+    color: var(--copy);
+    text-shadow: none;
+  }
+
+
+  .ch-info .bio-card, .ch-item .bio-preview {
+    animation: bioPop 0.45s ease-out;
+  }
+  @keyframes bioPop {
+    from { transform: scale(0.96); opacity: 0.4; }
+    to { transform: scale(1); opacity: 1; }
+  }
+  .toast .bio strong {
+    display: block;
+    color: var(--goal);
+    margin-bottom: 4px;
+    font-size: 0.8rem;
+  }
+  .subtitle.compact { display: none; }
+  .panel.hidden-panel { display: none !important; }
+  @media (max-width: 720px) {
+    .wrap { flex-direction: column; }
+    .dock label.row { width: auto; }
+  }
+
+  /* 說明文字：統一高對比（淺底用 --copy，深底用 --copy-on-dark） */
+  .panel, .side-drawer.panel, .ch-info, .hint, .howto-line, .list-tip,
+  .ch-item .goal, .ch-item .name, .toast p, .toast h3 {
+    color: var(--copy);
+  }
+  .list-tip { font-weight: 700; }
+  .howto-line { color: var(--copy) !important; }
+  .ch-item .bio-preview { color: var(--copy) !important; }
+  .toast .bio, .bio-card { color: var(--copy) !important; }
+  .dash-panel { color: var(--copy); }
+  .splash .subtitle { color: var(--copy-on-dark) !important; font-weight: 700; }
+  .splash-hint { color: var(--copy-on-dark) !important; }
+  .ch-info .goal-line, .goal-line { color: var(--goal) !important; }
+  .ch-info .stars-line, .ch-info .lock-line, .locked-note { color: var(--note) !important; }
+  .dash-panel .ch-goal, .dash-panel .ch-title { color: var(--copy) !important; }
+  .dash-panel .ch-prog { color: var(--goal) !important; }
+  .dash-panel .ch-lock { color: var(--note) !important; }
+
+  .ch-info .rules-story { background: #e8f6ff !important; margin-bottom: 8px; }
+  .ch-info .story-card { background: #ffe9c2 !important; margin-bottom: 8px; }
+  .ch-info .rules-story strong, .ch-info .story-card strong { color: var(--copy); }
+
+  label.row:has(#pattern:disabled) {
+    opacity: 0.45;
+    filter: grayscale(0.2);
+  }
+  #pattern:disabled {
+    cursor: not-allowed;
+  }
+  .ctrl-locked {
+    display: none !important;
+  }
+  .dock-row.btns .ctrl-locked,
+  .dock-row .ctrl-locked {
+    display: none !important;
+  }
+  /* ---------- 開場短片（v34）：深空底＋青綠／柔金光 ---------- */
+  .splash-intro {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    overflow: hidden;
+    background: #061018;
+    opacity: 1;
+    transition: opacity .7s ease;
+  }
+  .splash-intro[hidden] { display: none !important; }
+  .splash-intro.leaving { opacity: 0; pointer-events: none; }
+  #openingClip,
+  #openingFallback {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #061018;
+  }
+  #openingClip { z-index: 1; }
+  #openingFallback { z-index: 0; }
+  .splash-intro.use-fallback #openingClip { display: none; }
+  .splash-intro:not(.use-fallback) #openingFallback { display: none; }
+  .intro-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(60% 50% at 50% 50%, transparent 40%, rgba(6,16,24,.55) 100%),
+      linear-gradient(to bottom, rgba(6,16,24,.25), transparent 30%, transparent 70%, rgba(6,16,24,.45));
+  }
+  .intro-title-card {
+    position: absolute;
+    left: 0; right: 0;
+    top: 50%;
+    z-index: 4;
+    transform: translateY(-46%);
+    text-align: center;
+    padding: 0 20px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 1.4s ease, transform 1.6s cubic-bezier(.2,.8,.2,1);
+  }
+  .intro-title-card.show { opacity: 1; transform: translateY(-50%); }
+  .intro-title-card .intro-title {
+    margin: 0;
+    font-size: clamp(3rem, 11vw, 6.2rem);
+    font-weight: 900;
+    letter-spacing: .14em;
+    text-indent: .14em;
+    line-height: 1.1;
+    color: #fff7e8;
+    text-shadow:
+      0 0 18px rgba(240,194,122,.55),
+      0 0 46px rgba(46,196,182,.35),
+      0 3px 10px rgba(0,0,0,.6);
+  }
+  .intro-title-card .intro-sub {
+    margin: 14px 0 0;
+    font-size: clamp(1rem, 3.2vw, 1.6rem);
+    font-weight: 700;
+    letter-spacing: .38em;
+    text-indent: .38em;
+    color: #f0c27a;
+    opacity: 0;
+    transition: opacity 1.4s ease .5s;
+    text-shadow: 0 0 14px rgba(240,194,122,.45), 0 2px 6px rgba(0,0,0,.6);
+  }
+  .intro-title-card.show .intro-sub { opacity: 1; }
+  .intro-skip {
+    position: absolute;
+    top: max(16px, env(safe-area-inset-top));
+    right: max(16px, env(safe-area-inset-right));
+    z-index: 6;
+    min-height: 40px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255,247,232,.28);
+    background: rgba(6,16,24,.35);
+    color: rgba(255,247,232,.62);
+    font-size: .95rem;
+    font-weight: 700;
+    letter-spacing: .08em;
+    box-shadow: none;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    transition: color .2s ease, border-color .2s ease, background .2s ease, transform .15s ease;
+  }
+  .intro-skip:hover, .intro-skip:focus-visible {
+    color: #fff7e8;
+    border-color: rgba(240,194,122,.8);
+    background: rgba(46,196,182,.22);
+    transform: none;
+  }
+  .intro-tap {
+    position: absolute;
+    left: 50%;
+    bottom: max(26px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    z-index: 6;
+    min-height: 40px;
+    padding: 8px 18px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(46,196,182,.55);
+    background: rgba(6,16,24,.45);
+    color: #fff7e8;
+    font-size: .92rem;
+    font-weight: 700;
+    box-shadow: 0 0 18px rgba(46,196,182,.25);
+    animation: intro-tap-breathe 2.2s ease-in-out infinite;
+  }
+  @keyframes intro-tap-breathe {
+    0%, 100% { box-shadow: 0 0 14px rgba(46,196,182,.22); }
+    50% { box-shadow: 0 0 26px rgba(240,194,122,.45); }
+  }
+  .splash-menu {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    width: 100%;
+    opacity: 1;
+    transition: opacity .7s ease;
+  }
+  .splash.intro-active .splash-menu { opacity: 0; pointer-events: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .intro-tap { animation: none; }
+    .intro-title-card { transition-duration: .4s; }
+  }
+
+</style>
+</head>
+<body>
+  <div id="splash" class="splash intro-active" role="dialog" aria-label="啟動畫面">
+    <!-- 開場短片（v34）：播完或按「略過」後進入選單 -->
+    <div class="splash-intro" id="splashIntro" aria-label="開場短片">
+      <video id="openingClip" src="assets/opening.mp4" playsinline muted preload="auto" disablepictureinpicture aria-hidden="true"></video>
+      <canvas id="openingFallback" aria-hidden="true"></canvas>
+      <div class="intro-vignette" aria-hidden="true"></div>
+      <div class="intro-title-card" id="introTitleCard" aria-hidden="true">
+        <h2 class="intro-title">生命棋盤</h2>
+        <p class="intro-sub">生命起源小旅程</p>
+      </div>
+      <button type="button" class="intro-skip" id="introSkip" aria-label="略過開場短片">略過 ›</button>
+      <button type="button" class="intro-tap" id="introTap" hidden>🔊 點一下開啟音樂</button>
+    </div>
+    <div class="splash-menu" id="splashMenu">
+    <img class="splash-logo" src="icons/icon-192.png" width="128" height="128" alt="" />
+    <h1>生命棋盤</h1>
+    <p class="subtitle">從一顆棋子開始的生命起源小旅程 · Conway's Game of Life</p>
+    <div class="splash-actions">
+      <button type="button" class="primary" id="splashEnter">開始演化</button>
+      <button type="button" id="splashChallenge">起源挑戰</button>
+    </div>
+    <p class="splash-hint">棋盤亮格＝活著的小生命😊，暗格＝空的。<br />空格旁邊剛好 <strong>3</strong> 個會「誕生」；活格子旁邊 <strong>2 或 3</strong> 個夥伴就繼續活；太孤單（少於 2）或太擠（多於 3）就會消失。<br />這叫康威生命遊戲；我們的冒險是「生命起源小旅程」。起源挑戰每次只給一關——先讀故事與「你要做什麼」。（玩具模型，不是真的細胞喔。）</p>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <div class="topbar">
+      <h1>生命棋盤</h1>
+      <span class="tag">生命起源小旅程</span>
+      <div class="mode-switch" role="tablist" aria-label="遊戲模式">
+        <button id="modeSandbox" class="active" role="tab" aria-selected="true">🧪 沙盒</button>
+        <button id="modeChallenge" role="tab" aria-selected="false">🏆 挑戰</button>
+        <span class="total-stars" id="totalStars" hidden></span>
+        <button type="button" class="mute-btn" id="btnMute" aria-pressed="false" title="靜音" aria-label="靜音開關">🔊</button>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <aside class="dash-panel dash-left" id="hudDashLeft" hidden aria-label="關卡額度">
+        <p class="dash-label">額度／進度</p>
+        <div class="ch-limit" id="hudLimit"></div>
+        <div class="ch-budget" id="hudBudget" aria-live="polite" hidden></div>
+        <div class="ch-prog" id="hudProgress"></div>
+        <div class="ch-lock" id="hudLock"></div>
+      </aside>
+      <div class="board-card">
+        <div class="canvas-box">
+          <canvas id="board" aria-label="無限生命遊戲棋盤"></canvas>
+          <div class="overlay" id="overlay"></div>
+          <div class="toast" id="toast" hidden role="status" aria-live="polite">
+            <button type="button" class="toast-dismiss" id="toastDismiss" aria-label="收起訊息">✕</button>
+            <h3 id="toastTitle"></h3>
+            <div class="toast-stars" id="toastStars"></div>
+            <p id="toastText"></p>
+            <p class="toast-why" id="toastWhy" hidden></p>
+            <div class="bio" id="toastBio" hidden>
+              <strong>🧬 生物學小知識</strong>
+              <span id="toastBioText"></span>
+            </div>
+            <div class="btns">
+              <button type="button" class="toast-playback" id="toastPlayback" hidden>▶ 重新播放</button>
+              <button id="toastNext">下一關 ▶</button>
+              <button class="primary" id="toastRetry">再玩一次</button>
+              <button id="toastList">回選關</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="side-drawer panel" id="challengeListPanel" hidden>
+          <h2>起源挑戰 <span id="listStars" class="total-stars"></span></h2>
+          <div class="ch-list" id="challengeList"></div>
+          <p class="hint">點一關只看該關說明。功能鍵會隨通關逐步出現；有的關圖案已放好，有的關要自己畫。本遊戲是玩具模型。</p>
+        </div>
+
+        <div class="side-drawer panel" id="challengeInfoPanel" hidden>
+          <h2 id="chInfoTitle">本關任務</h2>
+          <div class="ch-info">
+            <div class="bio-card rules-story" id="chInfoRuleStory" hidden>
+              <strong>遊戲規則（小朋友版）</strong>
+              <span id="chInfoRuleText"></span>
+            </div>
+            <div class="bio-card story-card" id="chInfoStoryWrap">
+              <strong>故事</strong>
+              <span id="chInfoStory"></span>
+            </div>
+            <p class="howto-line" id="chInfoHowTo"></p>
+            <p id="chInfoDesc" hidden></p>
+            <p class="goal-line" id="chInfoGoal"></p>
+            <p class="limit-line" id="chInfoLimit" hidden></p>
+            <p class="stars-line" id="chInfoStars"></p>
+            <p class="lock-line" id="chInfoLock"></p>
+            <div class="bio-card" id="chInfoBioWrap">
+              <strong>🧬 生物學小知識（本關）</strong>
+              <span id="chInfoBio"></span>
+            </div>
+          </div>
+          <div class="btns">
+            <button class="primary" id="btnStartChallenge">知道了，回棋盤</button>
+            <button id="btnRetryChallenge">重擺本關</button>
+            <button id="btnBackToList">回選關</button>
+          </div>
+        </div>
+
+        <div class="side-drawer panel" id="rulesPanel" hidden>
+          <h2>規則設定（類生命規則 B…/S…）</h2>
+          <label class="row">預設規則
+            <select id="rulePreset">
+              <option value="B3/S23">康威 Conway B3/S23</option>
+              <option value="B36/S23">HighLife B36/S23</option>
+              <option value="B2/S">種子 Seeds B2/S</option>
+              <option value="B3678/S34678">日與夜 Day &amp; Night B3678/S34678</option>
+              <option value="B1357/S1357">複製者 Replicator B1357/S1357</option>
+              <option value="B3/S012345678">無死亡生命 Life without Death</option>
+              <option value="B35678/S5678">戴摩拉 Diamoeba B35678/S5678</option>
+              <option value="B3/S12345">迷宮 Maze B3/S12345</option>
+              <option value="B36/S125">2×2 B36/S125</option>
+              <option value="B368/S245">移動 Move／Morley B368/S245</option>
+              <option value="B3/S45678">珊瑚 Coral B3/S45678</option>
+              <option value="B45678/S2345">圍城 Walled cities B45678/S2345</option>
+              <option value="B345/S5">長壽 Long Life B345/S5</option>
+              <option value="B357/S1358">變形蟲 Amoeba B357/S1358</option>
+              <option value="B1/S1">瘤 Gnarl B1/S1</option>
+              <option value="B34/S34">34 Life B34/S34</option>
+              <option value="B3/S238">偽生命 Pseudo Life B3/S238</option>
+              <option value="B37/S23">乾枯 DryLife B37/S23</option>
+              <option value="B38/S23">佩德爾 Pedestrian Life B38/S23</option>
+              <option value="B3/S2">閃爍者 Flock B3/S2</option>
+            </select>
+          </label>
+          <div class="rule-grid" id="ruleGrid" aria-label="誕生與存活條件"></div>
+          <div class="rule-input-row">
+            <input id="ruleText" type="text" value="B3/S23" placeholder="例如 B3/S23 或 36/23" spellcheck="false" autocomplete="off" aria-label="規則字串" />
+            <button id="btnApplyRule">套用</button>
+          </div>
+          <p class="rule-msg" id="ruleMsg"></p>
+          <p class="rules" id="ruleDesc" style="margin-top:8px"></p>
+          <div class="btns" style="margin-top:8px">
+            <button type="button" id="btnCloseRules">關閉規則</button>
+          </div>
+        </div>
+      </div>
+      <aside class="dash-panel dash-right" id="hudDashRight" hidden aria-label="通關條件與操作">
+        <p class="dash-label">本關</p>
+        <div class="ch-title" id="hudTitle"></div>
+        <div class="ch-goal" id="hudGoal"></div>
+        <div class="ch-head-btns">
+          <button type="button" class="primary hud-replay" id="hudReplay" aria-label="再玩一次本關（重新開始，不是重播）">↻ 再玩一次</button>
+          <button type="button" class="hud-replay hud-playback" id="hudPlayback" aria-label="重新播放剛才這一次的演化過程（不是重試）" hidden>▶ 重新播放</button>
+          <button type="button" class="hud-replay hud-next" id="hudNext" aria-label="進入下一關" hidden>下一關 ▶</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="dock" aria-label="操作列">
+      <div class="dock-row stats-inline">
+        <div><span>代數</span><strong id="gen">0</strong></div>
+        <div><span>活細胞</span><strong id="alive">0</strong></div>
+        <div><span>速度</span><strong id="speedLabel">10 代／秒</strong></div>
+        <div><span>模式</span><strong id="mode">編輯</strong></div>
+        <div><span>規則</span><strong id="ruleLabel">B3/S23</strong></div>
+      </div>
+      <div class="dock-row btns">
+        <button class="primary" id="btnPlay">開始</button>
+        <button id="btnStep" data-feature="step">單步</button>
+        <button class="danger" id="btnClear" data-feature="clear">清空</button>
+        <button id="btnRandom" data-feature="random">隨機</button>
+        <button id="btnHome" data-feature="camera">原點</button>
+        <button id="btnFit" data-feature="camera">顯示全部</button>
+        <button type="button" id="btnChallengeBrief" hidden>本關說明</button>
+        <button type="button" id="btnToggleRules" data-feature="rules">規則</button>
+      </div>
+      <div class="dock-row">
+        <label class="row" data-feature="pattern">圖樣
+          <select id="pattern">
+            <option value="">（放中央）</option>
+            <option value="glider">滑翔機</option>
+            <option value="lwss">輕型太空船</option>
+            <option value="blinker">閃爍器</option>
+            <option value="toad">蟾蜍</option>
+            <option value="beacon">烽火</option>
+            <option value="pulsar">脈衝星</option>
+            <option value="gosper">滑翔機槍</option>
+          </select>
+        </label>
+        <label class="row">速度
+          <input id="speed" type="range" min="1" max="60" value="10" />
+        </label>
+        <label class="row">縮放
+          <input id="zoom" type="range" min="0" max="100" value="50" />
+        </label>
+        <label class="row">格線
+          <input id="grid" type="checkbox" checked />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- 隱藏：存活範圍仍更新，供除錯但不佔版面 -->
+  <strong id="extent" hidden>—</strong>
+
+<script>
+(() => {
+  "use strict";
+
+  // ---------- 聲效＋背景音樂（Web Audio 合成，無版權素材） ----------
+  const SFX = (() => {
+    const LS = "lifeBoardMuted";
+    let muted = false;
+    try { muted = localStorage.getItem(LS) === "1"; } catch (_) {}
+    let ctx = null;
+    let lastPaint = 0;
+    let lastTick = 0;
+    let bgm = null; // { master, parts:[{o,lfo}] }
+    // v34：奇妙感背景音樂——開場較亮、進入遊戲後轉輕
+    let bgmScene = "play"; // "intro" | "play"
+    // 天地初開：開場氣勢大、進遊戲後再收斂
+    const BGM_LEVEL = { intro: 0.34, play: 0.05 };
+    const ARP_LEVEL = { intro: 1.05, play: 0.28 };
+    const ensure = () => {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        ctx = new AC();
+      }
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+      return ctx;
+    };
+    const stopBgm = () => {
+      if (!bgm) return;
+      const dying = bgm;
+      bgm = null;
+      if (dying.arpTimer) { clearInterval(dying.arpTimer); dying.arpTimer = null; }
+      try {
+        const t = (ctx && ctx.currentTime) || 0;
+        if (dying.master) {
+          dying.master.gain.cancelScheduledValues(t);
+          dying.master.gain.setValueAtTime(Math.max(0.0001, dying.master.gain.value || 0.02), t);
+          dying.master.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        }
+        setTimeout(() => {
+          try { (dying.parts || []).forEach((p) => { try { p.o.stop(); } catch (_) {} try { p.lfo.stop(); } catch (_) {} }); } catch (_) {}
+        }, 400);
+      } catch (_) {}
+    };
+    const startBgm = () => {
+      if (muted || bgm) return;
+      const c = ensure();
+      if (!c) return;
+      // 「天地初開」氣勢：深空低鳴＋慢速升起和弦＋高處光點（自製合成、無版權）
+      const master = c.createGain();
+      master.gain.value = 0.0001;
+      master.connect(c.destination);
+      const parts = [];
+
+      // 深層底鳴（像虛空震動）
+      [55, 82.41, 110].forEach((f, i) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        g.gain.value = (0.38 - i * 0.08);
+        const lfo = c.createOscillator();
+        const lg = c.createGain();
+        lfo.frequency.value = 0.03 + i * 0.015;
+        lg.gain.value = 0.08;
+        lfo.connect(lg);
+        lg.connect(g.gain);
+        o.connect(g);
+        g.connect(master);
+        o.start();
+        lfo.start();
+        parts.push({ o, lfo });
+      });
+
+      // 慢速打開的明亮大三／大七和弦 pad（Cmaj7-ish）
+      const padFreqs = [130.81, 164.81, 196.0, 246.94, 329.63, 392.0];
+      padFreqs.forEach((f, i) => {
+        const o = c.createOscillator();
+        const g = c.createGain();
+        const filt = c.createBiquadFilter();
+        filt.type = "lowpass";
+        filt.frequency.value = 420 + i * 90;
+        filt.Q.value = 0.7;
+        o.type = i % 2 ? "sawtooth" : "triangle";
+        o.frequency.value = f * (1 + (i % 2 ? 0.002 : -0.0015));
+        g.gain.value = 0.11 / padFreqs.length;
+        const lfo = c.createOscillator();
+        const lg = c.createGain();
+        lfo.frequency.value = 0.04 + i * 0.018;
+        lg.gain.value = 0.035 / padFreqs.length;
+        lfo.connect(lg);
+        lg.connect(g.gain);
+        // 開場 8 秒內慢慢打開濾波，像天地撐開
+        const tNow = c.currentTime;
+        filt.frequency.setValueAtTime(280 + i * 40, tNow);
+        filt.frequency.exponentialRampToValueAtTime(1800 + i * 120, tNow + 7.5);
+        o.connect(filt);
+        filt.connect(g);
+        g.connect(master);
+        o.start();
+        lfo.start();
+        parts.push({ o, lfo });
+      });
+
+      // 高處星芒
+      const sparkle = c.createOscillator();
+      const sg = c.createGain();
+      const slfo = c.createOscillator();
+      const slg = c.createGain();
+      sparkle.type = "sine";
+      sparkle.frequency.value = 1046.5;
+      sg.gain.value = 0.018;
+      slfo.frequency.value = 0.09;
+      slg.gain.value = 0.014;
+      slfo.connect(slg);
+      slg.connect(sg.gain);
+      sparkle.connect(sg);
+      sg.connect(master);
+      sparkle.start();
+      slfo.start();
+      parts.push({ o: sparkle, lfo: slfo });
+
+      // 史詩琶音：上行五度／八度，開場更密更亮
+      const arpBus = c.createGain();
+      arpBus.gain.value = 1;
+      const delay = c.createDelay(1.2);
+      delay.delayTime.value = 0.42;
+      const fb = c.createGain();
+      fb.gain.value = 0.38;
+      const wet = c.createGain();
+      wet.gain.value = 0.55;
+      arpBus.connect(master);
+      arpBus.connect(delay);
+      delay.connect(fb);
+      fb.connect(delay);
+      delay.connect(wet);
+      wet.connect(master);
+
+      const scale = [130.81, 196.0, 261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5];
+      const pattern = [0, 2, 4, 5, 7, 5, 4, 2, 0, 4, 7, 8, 7, 5, 4, 2];
+      let arpStep = 0;
+      let nextNoteAt = c.currentTime + 0.2;
+      const bell = (freq, when, gain) => {
+        [1, 2.0, 3.01].forEach((mult, k) => {
+          const o = c.createOscillator();
+          const g = c.createGain();
+          o.type = "sine";
+          o.frequency.value = freq * mult;
+          const peak = k === 0 ? gain : gain * (k === 1 ? 0.32 : 0.12);
+          g.gain.setValueAtTime(0.0001, when);
+          g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), when + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0001, when + (k === 0 ? 1.6 : 0.9));
+          o.connect(g);
+          g.connect(arpBus);
+          o.start(when);
+          o.stop(when + 1.8);
+        });
+      };
+      // 低沉「開天」脈搏（開場專用）
+      const boom = (when) => {
+        if (bgmScene !== "intro") return;
+        const o = c.createOscillator();
+        const g = c.createGain();
+        o.type = "sine";
+        o.frequency.setValueAtTime(48, when);
+        o.frequency.exponentialRampToValueAtTime(28, when + 0.9);
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.exponentialRampToValueAtTime(0.7, when + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, when + 1.2);
+        o.connect(g);
+        g.connect(master);
+        o.start(when);
+        o.stop(when + 1.3);
+      };
+      let boomEvery = 0;
+      const scheduleArp = () => {
+        if (!bgm || muted) return;
+        const now = c.currentTime;
+        if (nextNoteAt < now) nextNoteAt = now + 0.02;
+        const stepDur = bgmScene === "intro" ? 0.28 : 0.44;
+        while (nextNoteAt < now + 0.45) {
+          const idx = pattern[arpStep % pattern.length];
+          const rest = bgmScene === "play" && (arpStep % 4 === 3);
+          if (!rest) {
+            const lvl = ARP_LEVEL[bgmScene] || ARP_LEVEL.play;
+            bell(scale[idx], nextNoteAt, lvl * (0.85 + Math.random() * 0.35));
+          }
+          if (bgmScene === "intro" && arpStep % 8 === 0) {
+            boom(nextNoteAt);
+          }
+          arpStep++;
+          nextNoteAt += stepDur;
+        }
+      };
+      const arpTimer = setInterval(scheduleArp, 140);
+
+      const t0 = c.currentTime;
+      master.gain.exponentialRampToValueAtTime(BGM_LEVEL[bgmScene] || BGM_LEVEL.play, t0 + (bgmScene === "intro" ? 2.6 : 1.6));
+      bgm = { master, parts, arpTimer };
+      scheduleArp(); // 需在 bgm 指派後才會排第一批音符
+    };
+    const setBgmScene = (scene) => {
+      bgmScene = scene === "intro" ? "intro" : "play";
+      if (!bgm || !ctx) return;
+      const t = ctx.currentTime;
+      try {
+        bgm.master.gain.cancelScheduledValues(t);
+        bgm.master.gain.setValueAtTime(Math.max(0.0001, bgm.master.gain.value || 0.0001), t);
+        bgm.master.gain.exponentialRampToValueAtTime(BGM_LEVEL[bgmScene], t + (bgmScene === "play" ? 1.8 : 0.6));
+      } catch (_) {}
+    };
+    const audioRunning = () => !!(ctx && ctx.state === "running");
+    const tone = (freq, dur, type, gain, when, slideTo) => {
+      if (muted) return;
+      const c = ensure();
+      if (!c) return;
+      const t0 = c.currentTime + (when || 0);
+      const o = c.createOscillator();
+      const g = c.createGain();
+      o.type = type || "sine";
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo != null) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0001, gain), t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(c.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    };
+    const syncBtn = () => {
+      const b = document.getElementById("btnMute");
+      if (!b) return;
+      b.setAttribute("aria-pressed", muted ? "true" : "false");
+      b.textContent = muted ? "🔇" : "🔊";
+      b.title = muted ? "開啟聲效與音樂" : "靜音（聲效＋背景音樂）";
+    };
+    return {
+      isMuted: () => muted,
+      setMuted(v) {
+        muted = !!v;
+        try { localStorage.setItem(LS, muted ? "1" : "0"); } catch (_) {}
+        syncBtn();
+        if (muted) stopBgm();
+        else { ensure(); startBgm(); }
+      },
+      toggle() { this.setMuted(!muted); },
+      unlock() { ensure(); if (!muted) startBgm(); },
+      setBgmScene,
+      audioRunning,
+      startBgm,
+      stopBgm,
+      syncBtn,
+      pop() {
+        const now = performance.now();
+        if (now - lastPaint < 45) return;
+        lastPaint = now;
+        tone(520, 0.06, "triangle", 0.08);
+      },
+      erase() {
+        const now = performance.now();
+        if (now - lastPaint < 45) return;
+        lastPaint = now;
+        tone(220, 0.07, "triangle", 0.06, 0, 120);
+      },
+      playStart() { tone(440, 0.12, "square", 0.05); tone(660, 0.14, "square", 0.04, 0.08); },
+      playPause() { tone(400, 0.1, "square", 0.045, 0, 220); },
+      step() { tone(780, 0.035, "sine", 0.045); },
+      clear() { tone(180, 0.18, "sawtooth", 0.04, 0, 70); },
+      place() { tone(360, 0.08, "triangle", 0.06); tone(540, 0.1, "triangle", 0.05, 0.06); },
+      tick(rateFps) {
+        if (muted) return;
+        const now = performance.now();
+        // 低速盡量每代一聲；高速節流，避免刺耳／卡頓
+        const fpsNow = Math.max(1, Number(rateFps) || 10);
+        const minGap = fpsNow <= 12 ? 55 : fpsNow <= 24 ? 75 : fpsNow <= 40 ? 100 : 130;
+        if (now - lastTick < minGap) return;
+        lastTick = now;
+        // 可感短節拍：三角波＋輕微高八度點綴，音量明顯高於舊版但不過載
+        const gain = fpsNow >= 30 ? 0.04 : 0.055;
+        tone(262, 0.04, "triangle", gain);
+        tone(524, 0.028, "sine", gain * 0.45, 0.012);
+      },
+      win() {
+        tone(523.25, 0.12, "triangle", 0.07);
+        tone(659.25, 0.12, "triangle", 0.07, 0.11);
+        tone(783.99, 0.18, "triangle", 0.08, 0.22);
+      },
+      lose() {
+        tone(320, 0.14, "sawtooth", 0.05, 0, 180);
+        tone(180, 0.2, "sawtooth", 0.045, 0.14, 90);
+      },
+      click() { tone(640, 0.04, "sine", 0.04); },
+    };
+  })();
+
+  const canvas = document.getElementById("board");
+  const ctx = canvas.getContext("2d");
+  const box = canvas.parentElement;
+
+  // ---------- 稀疏無限世界 ----------
+  // JS number 為整數時精確範圍 ±2^53；為安全使用 ±2^25 作為座標鍵的偏移範圍。
+  const KEY_OFF = 1 << 25;
+  const key = (x, y) => (x + KEY_OFF) * 67108864 + (y + KEY_OFF);
+  const keyX = (k) => Math.floor(k / 67108864) - KEY_OFF;
+  const keyY = (k) => (k % 67108864) - KEY_OFF;
+
+  let live = new Set();
+  let running = false;
+  let generation = 0;
+  let playbackMode = false;      // 「重新播放」中（提早宣告：updateStats 在初始化時就會讀它）
+  let playbackTimer = null;
+  let fps = 10;
+  let timer = null;
+  let showGrid = true;
+
+  // ---------- 可變規則 B…/S… ----------
+  // birth[n] / survive[n]：鄰格數 n（0–8）時死細胞是否誕生、活細胞是否存活
+  let birth = [false, false, false, true, false, false, false, false, false];
+  let survive = [false, false, true, true, false, false, false, false, false];
+
+  function ruleToString() {
+    const b = birth.map((v, i) => v ? i : "").join("");
+    const s = survive.map((v, i) => v ? i : "").join("");
+    return "B" + b + "/S" + s;
+  }
+
+  // 接受 B3/S23、b3/s23、3/23、B36/S23、B2/S、B/S012345678 等；回傳 {birth, survive} 或 {error}
+  function parseRule(text) {
+    let t = String(text || "").trim().toUpperCase().replace(/\s+/g, "");
+    t = t.replace(/[／\\,;]/g, "/");
+    // 全形字母／數字 → 半形（ＢＳ、０–９）
+    t = t.replace(/[Ａ-Ｚａ-ｚ０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
+    const m = /^B?([0-8]*)\/?S?([0-8]*)$/.exec(t);
+    if (!m || !t.includes("/")) {
+      return { error: "格式錯誤：請輸入如 B3/S23 或 3/23（數字 0–8）。" };
+    }
+    const b = new Array(9).fill(false), s = new Array(9).fill(false);
+    for (const ch of m[1]) b[Number(ch)] = true;
+    for (const ch of m[2]) s[Number(ch)] = true;
+    if (b[0]) {
+      return { error: "無限棋盤不支援 B0：每個空格都會誕生，整個平面會瞬間填滿。" };
+    }
+    return { birth: b, survive: s };
+  }
+
+  // ---------- 鏡頭 ----------
+  let scale = 12;          // 每個格子的像素大小（CSS px）
+  const MIN_SCALE = 0.25, MAX_SCALE = 60;
+  let camX = 0, camY = 0;   // 畫面中心所在的世界座標
+  let viewW = 0, viewH = 0; // CSS px
+  let dpr = 1;
+
+  const worldToScreen = (wx, wy) => [
+    (wx - camX) * scale + viewW / 2,
+    (wy - camY) * scale + viewH / 2,
+  ];
+  const screenToWorld = (sx, sy) => [
+    (sx - viewW / 2) / scale + camX,
+    (sy - viewH / 2) / scale + camY,
+  ];
+
+  // ---------- DOM ----------
+  const elGen = document.getElementById("gen");
+  const elAlive = document.getElementById("alive");
+  const elSpeed = document.getElementById("speedLabel");
+  const elMode = document.getElementById("mode");
+  const elExtent = document.getElementById("extent");
+  const elOverlay = document.getElementById("overlay");
+  const elRule = document.getElementById("ruleLabel");
+  const elRulePreset = document.getElementById("rulePreset");
+  const elRuleText = document.getElementById("ruleText");
+  const elRuleMsg = document.getElementById("ruleMsg");
+  const elRuleDesc = document.getElementById("ruleDesc");
+  const ruleGrid = document.getElementById("ruleGrid");
+  (function buildRuleGrid() {
+    if (!ruleGrid || ruleGrid.querySelector("input")) return;
+    const bits = [];
+    bits.push('<span class="lbl"></span>');
+    for (let n = 0; n <= 8; n++) bits.push(`<span class="num">${n}</span>`);
+    bits.push('<span class="lbl">誕生 B</span>');
+    for (let n = 0; n <= 8; n++) {
+      const dis = n === 0 ? " disabled" : "";
+      bits.push(`<input type="checkbox" data-kind="B" data-n="${n}" aria-label="B${n}"${dis} />`);
+    }
+    bits.push('<span class="lbl">存活 S</span>');
+    for (let n = 0; n <= 8; n++) {
+      bits.push(`<input type="checkbox" data-kind="S" data-n="${n}" aria-label="S${n}" />`);
+    }
+    ruleGrid.innerHTML = bits.join("");
+  })();
+  const btnPlay = document.getElementById("btnPlay");
+  const zoomSlider = document.getElementById("zoom");
+
+  // ---------- 演化（可變 B/S 規則，無環繞） ----------
+  function step() {
+    if (playbackMode) return;
+    if (challengeActive() && chResult) { setRunning(false); return; }
+    if (challengeActive() && generation === 0) beginRunTape();
+    live = computeNext(live);
+    generation++;
+    SFX.tick(fps);
+    recordFrame();
+    draw();
+    updateStats();
+    evaluateChallenge();
+    // 一過關／失敗立刻停，不必空轉等待
+    if (challengeActive() && chResult) { setRunning(false); return; }
+    // 圖案已固定（非空靜物：下一代完全一樣）→ 立刻暫停，不必繼續空轉（自由模式＋挑戰皆適用）
+    if (running && isStillLife(live)) pauseBecauseStill();
+  }
+
+  // 因「靜物」自動暫停：停演化，並在狀態列標示原因
+  let stillAutoPaused = false;
+  function pauseBecauseStill() {
+    setRunning(false);
+    stillAutoPaused = true;
+    if (elMode) elMode.textContent = "已暫停 · 圖案穩定";
+  }
+
+  // ---------- 尺寸 / 繪製 ----------
+  function resize() {
+    dpr = Math.max(1, window.devicePixelRatio || 1);
+    const r = box.getBoundingClientRect();
+    viewW = Math.max(1, Math.round(r.width));
+    viewH = Math.max(1, Math.round(r.height));
+    canvas.width = Math.round(viewW * dpr);
+    canvas.height = Math.round(viewH * dpr);
+    draw();
+  }
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const sky = ctx.createLinearGradient(0, 0, 0, viewH);
+    sky.addColorStop(0, "#7fd9ff");
+    sky.addColorStop(0.55, "#b8f08a");
+    sky.addColorStop(1, "#ffe28a");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    const [wl, wt] = screenToWorld(0, 0);
+    const [wr, wb] = screenToWorld(viewW, viewH);
+
+    // 格線：格子太小時不畫；原點軸線加亮以利定位
+    if (showGrid && scale >= 6) {
+      ctx.lineWidth = 1;
+      const x0 = Math.floor(wl), x1 = Math.ceil(wr);
+      const y0 = Math.floor(wt), y1 = Math.ceil(wb);
+      ctx.strokeStyle = "rgba(43,23,72,.18)";
+      ctx.beginPath();
+      for (let x = x0; x <= x1; x++) {
+        const sx = Math.floor(worldToScreen(x, 0)[0]) + 0.5;
+        ctx.moveTo(sx, 0); ctx.lineTo(sx, viewH);
+      }
+      for (let y = y0; y <= y1; y++) {
+        const sy = Math.floor(worldToScreen(0, y)[1]) + 0.5;
+        ctx.moveTo(0, sy); ctx.lineTo(viewW, sy);
+      }
+      ctx.stroke();
+    }
+    // 原點軸線（x=0 與 y=0）
+    ctx.strokeStyle = "rgba(255,107,44,.45)";
+    ctx.lineWidth = 1.5;
+    const [ox, oy] = worldToScreen(0, 0);
+    ctx.beginPath();
+    if (ox >= 0 && ox <= viewW) { ctx.moveTo(ox, 0); ctx.lineTo(ox, viewH); }
+    if (oy >= 0 && oy <= viewH) { ctx.moveTo(0, oy); ctx.lineTo(viewW, oy); }
+    ctx.stroke();
+
+    // 只畫可見範圍內的活細胞（活力棋子：圓角＋粗邊；夠大時畫表情）
+    const gap = scale >= 4 ? Math.max(1, scale * 0.08) : 0;
+    for (const k of live) {
+      const x = keyX(k), y = keyY(k);
+      if (x < wl - 1 || x > wr + 1 || y < wt - 1 || y > wb + 1) continue;
+      const [sx, sy] = worldToScreen(x, y);
+      const s = Math.max(scale - gap, 0.8);
+      const px = sx + gap * 0.5;
+      const py = sy + gap * 0.5;
+      const r = Math.min(s * 0.35, 14);
+      // body
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") ctx.roundRect(px, py, s, s, r);
+      else {
+        const rr = Math.min(r, s / 2);
+        ctx.moveTo(px + rr, py);
+        ctx.arcTo(px + s, py, px + s, py + s, rr);
+        ctx.arcTo(px + s, py + s, px, py + s, rr);
+        ctx.arcTo(px, py + s, px, py, rr);
+        ctx.arcTo(px, py, px + s, py, rr);
+        ctx.closePath();
+      }
+      ctx.fillStyle = "#7CFF3A";
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.5, Math.min(4, s * 0.12));
+      ctx.strokeStyle = "#2b1748";
+      ctx.stroke();
+      // shiny highlight
+      if (s >= 8) {
+        ctx.beginPath();
+        ctx.ellipse(px + s * 0.32, py + s * 0.28, s * 0.18, s * 0.12, -0.4, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255,255,255,.55)";
+        ctx.fill();
+      }
+      // face
+      if (s >= 14) {
+        const eye = Math.max(1.2, s * 0.09);
+        ctx.fillStyle = "#2b1748";
+        ctx.beginPath();
+        ctx.arc(px + s * 0.32, py + s * 0.42, eye, 0, Math.PI * 2);
+        ctx.arc(px + s * 0.68, py + s * 0.42, eye, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.lineWidth = Math.max(1.2, s * 0.07);
+        ctx.strokeStyle = "#2b1748";
+        ctx.arc(px + s * 0.5, py + s * 0.58, s * 0.18, 0.15 * Math.PI, 0.85 * Math.PI);
+        ctx.stroke();
+      }
+    }
+
+    elOverlay.textContent =
+      `畫面中心 (${fmt(camX)}, ${fmt(camY)}) · 縮放 ${scale >= 10 ? scale.toFixed(0) : scale.toFixed(2)} px/格`;
+  }
+
+  const fmt = (v) => (Math.round(v * 10) / 10).toString();
+
+  function boundingBox() {
+    if (live.size === 0) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const k of live) {
+      const x = keyX(k), y = keyY(k);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    return { minX, minY, maxX, maxY };
+  }
+
+  function updateStats() {
+    elGen.textContent = String(generation);
+    elAlive.textContent = String(live.size);
+    elSpeed.textContent = fps + " 代／秒";
+    elMode.textContent = playbackMode ? "重新播放中" : (running ? "演化中" : (stillAutoPaused && live.size > 0 && isStillLife(live) ? "已暫停 · 圖案穩定" : "編輯"));
+    btnPlay.textContent = running ? "暫停" : "開始";
+    elRule.textContent = ruleToString();
+    updateHudBudget();
+    const bb = boundingBox();
+    elExtent.textContent = bb
+      ? `x ${bb.minX}…${bb.maxX} · y ${bb.minY}…${bb.maxY}（${bb.maxX - bb.minX + 1}×${bb.maxY - bb.minY + 1}）`
+      : "—（無活細胞）";
+  }
+
+  function setRunning(on) {
+    // 挑戰已結束（過關／失敗）時不能繼續演化，需重試或換關
+    if (on && challengeActive() && chResult) return;
+    if (on && playbackMode) return;
+    if (on && elInfoPanel && !elInfoPanel.hidden) return; // 說明頁開啟時凍結開始鍵
+    if (on) { stopPlayback(); stillAutoPaused = false; }
+    running = on;
+    if (timer) { clearInterval(timer); timer = null; }
+    if (running) timer = setInterval(step, 1000 / fps);
+    updateStats();
+  }
+
+  // ---------- 縮放滑桿 ----------
+  const scaleToSlider = (s) => 100 * Math.log(s / MIN_SCALE) / Math.log(MAX_SCALE / MIN_SCALE);
+  const sliderToScale = (v) => MIN_SCALE * Math.pow(MAX_SCALE / MIN_SCALE, v / 100);
+  function syncZoomSlider() { zoomSlider.value = String(scaleToSlider(scale)); }
+
+  function zoomAt(factor, sx, sy) {
+    const [wx, wy] = screenToWorld(sx, sy);
+    scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale * factor));
+    // 保持游標下的世界點不動
+    camX = wx - (sx - viewW / 2) / scale;
+    camY = wy - (sy - viewH / 2) / scale;
+    syncZoomSlider();
+    draw();
+  }
+
+  function goHome() {
+    camX = 0; camY = 0; scale = 12;
+    syncZoomSlider();
+    draw();
+  }
+
+  function fitAll() {
+    const bb = boundingBox();
+    if (!bb) { goHome(); return; }
+    const w = bb.maxX - bb.minX + 1, h = bb.maxY - bb.minY + 1;
+    const pad = 4;
+    scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE,
+      Math.min(viewW / (w + pad * 2), viewH / (h + pad * 2))));
+    camX = (bb.minX + bb.maxX + 1) / 2;
+    camY = (bb.minY + bb.maxY + 1) / 2;
+    syncZoomSlider();
+    draw();
+  }
+
+  function cameraCenterCell() {
+    return [Math.floor(camX), Math.floor(camY)];
+  }
+
+  // ---------- 編輯 ----------
+  function toggleCell(x, y) {
+    if (playbackMode) return; // 重新播放中不能改棋盤
+    if (editLocked()) {
+      flashHint("本關圖案已放好，請按「開始」看它動（不必再點棋盤）");
+      return;
+    }
+    if (!allowChallengeEditAction()) return;
+    const k = key(x, y);
+    if (live.has(k)) { live.delete(k); SFX.erase(); }
+    else if (!tryAddCell(k)) { return; }
+    else { SFX.pop(); }
+    draw();
+    updateStats();
+    noteEdit();
+  }
+
+  function clearAll() {
+    if (playbackMode) return;
+    if (editLocked()) return;
+    if (!allowChallengeEditAction()) return;
+    live = new Set();
+    generation = 0;
+    SFX.clear();
+    draw();
+    updateStats();
+    noteEdit();
+  }
+
+  function randomize() {
+    if (playbackMode) return;
+    if (editLocked()) return;
+    if (!allowChallengeEditAction()) return;
+    if (Number.isFinite(maxLiveAllowed())) {
+      flashHint("本關請自己畫（最多 " + maxLiveAllowed() + " 格），不用隨機");
+      return;
+    }
+    // 在畫面中央附近、約一個可見範圍 60% 的區域隨機撒點
+    const cols = Math.max(8, Math.min(200, Math.floor((viewW / scale) * 0.6)));
+    const rows = Math.max(8, Math.min(200, Math.floor((viewH / scale) * 0.6)));
+    const [cx, cy] = cameraCenterCell();
+    const x0 = cx - Math.floor(cols / 2), y0 = cy - Math.floor(rows / 2);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const k = key(x0 + x, y0 + y);
+        if (Math.random() < 0.28) live.add(k); else live.delete(k);
+      }
+    }
+    if (!challengeActive()) generation = 0;
+    SFX.place();
+    draw();
+    updateStats();
+    noteEdit();
+  }
+
+  // ---------- 圖樣 ----------
+  const PULSAR = (() => {
+    const pts = [];
+    const rowsByY = { 0: [2,3,4,8,9,10], 5: [2,3,4,8,9,10], 7: [2,3,4,8,9,10], 12: [2,3,4,8,9,10],
+                      2: [0,5,7,12], 3: [0,5,7,12], 4: [0,5,7,12], 8: [0,5,7,12], 9: [0,5,7,12], 10: [0,5,7,12] };
+    for (const [y, xs] of Object.entries(rowsByY)) for (const x of xs) pts.push([x, Number(y)]);
+    return pts;
+  })();
+
+  const PATTERNS = {
+    glider: [[1,0],[2,1],[0,2],[1,2],[2,2]],
+    lwss: [[1,0],[4,0],[0,1],[0,2],[4,2],[0,3],[1,3],[2,3],[3,3]],
+    blinker: [[0,1],[1,1],[2,1]],
+    toad: [[1,0],[2,0],[3,0],[0,1],[1,1],[2,1]],
+    beacon: [[0,0],[1,0],[0,1],[1,1],[2,2],[3,2],[2,3],[3,3]],
+    pulsar: PULSAR,
+    gosper: [
+      [24,0],[22,1],[24,1],[12,2],[13,2],[20,2],[21,2],[34,2],[35,2],
+      [11,3],[15,3],[20,3],[21,3],[34,3],[35,3],
+      [0,4],[1,4],[10,4],[16,4],[20,4],[21,4],
+      [0,5],[1,5],[10,5],[14,5],[16,5],[17,5],[22,5],[24,5],
+      [10,6],[16,6],[24,6],
+      [11,7],[15,7],
+      [12,8],[13,8],
+    ],
+  };
+
+  function placePattern(name) {
+    const pts = PATTERNS[name];
+    if (!pts) return;
+    if (playbackMode) return;
+    if (editLocked()) return;
+    if (!allowChallengeEditAction()) return;
+    const maxL = maxLiveAllowed();
+    if (Number.isFinite(maxL) && pts.length > maxL) {
+      flashHint("本關最多 " + maxL + " 格，這個圖樣太大了");
+      return;
+    }
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const [cx, cy] = cameraCenterCell();
+    const ox = cx - Math.floor((maxX - minX) / 2) - minX;
+    const oy = cy - Math.floor((maxY - minY) / 2) - minY;
+    if (Number.isFinite(maxL)) {
+      // 有格數上限的關：只補上還沒亮的格子；若會超過上限就整個不放（不覆寫已放好的圖，例如第 8 關的槍）
+      const addKeys = pts.map(([x, y]) => key(ox + x, oy + y)).filter((k) => !live.has(k));
+      if (live.size + addKeys.length > maxL) {
+        flashHint(live.size >= maxL
+          ? "本關最多 " + maxL + " 個活格子，不能再加了"
+          : "本關最多 " + maxL + " 個活格子，這個圖樣放不下（還能加 " + (maxL - live.size) + " 格）");
+        return;
+      }
+      for (const k of addKeys) live.add(k);
+    } else {
+      for (const [x, y] of pts) live.add(key(ox + x, oy + y));
+    }
+    generation = 0;
+    SFX.place();
+    draw();
+    updateStats();
+    noteEdit();
+  }
+
+  // ---------- 指標：點擊切換 / 拖曳平移 / 塗畫 ----------
+  const pointers = new Map(); // id -> {x, y}
+  let gesture = null; // 'pan' | 'paint' | 'pinch'
+  let downInfo = null;
+  let paintValue = 1;
+  let pinchStart = null;
+  const DRAG_THRESHOLD = 4;
+
+  function canvasPos(e) {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+
+  function paintAtScreen(sx, sy, value) {
+    if (playbackMode) return;
+    if (editLocked()) {
+      flashHint("本關圖案已放好，請按「開始」看它動（不必再點棋盤）");
+      return;
+    }
+    const [wx, wy] = screenToWorld(sx, sy);
+    const k = key(Math.floor(wx), Math.floor(wy));
+    if (paintValue ? !live.has(k) : live.has(k)) {
+      if (!allowChallengeEditAction()) return;
+    }
+    const had = live.has(k);
+    if (value) {
+      if (had) return;
+      if (!tryAddCell(k)) return;
+      SFX.pop();
+    } else {
+      if (!had) return;
+      live.delete(k);
+      SFX.erase();
+    }
+    noteEdit();
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    const [sx, sy] = canvasPos(e);
+    pointers.set(e.pointerId, { x: sx, y: sy });
+
+    if (pointers.size === 2) {
+      // 雙指：縮放 + 平移
+      gesture = "pinch";
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+      const [wx, wy] = screenToWorld(mx, my);
+      pinchStart = { d: Math.max(d, 1), scale, wx, wy };
+      downInfo = null;
+      return;
+    }
+    if (pointers.size > 2) return;
+
+    const paintMode = e.button === 2 || e.shiftKey || e.altKey;
+    downInfo = { sx, sy, camX, camY, moved: false, paint: paintMode };
+    gesture = paintMode ? "paint" : "pan";
+    if (paintMode) {
+      const [wx, wy] = screenToWorld(sx, sy);
+      paintValue = live.has(key(Math.floor(wx), Math.floor(wy))) ? 0 : 1;
+      paintAtScreen(sx, sy, paintValue);
+      draw(); updateStats();
+    }
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    const [sx, sy] = canvasPos(e);
+    if (!pointers.has(e.pointerId)) return;
+    pointers.set(e.pointerId, { x: sx, y: sy });
+
+    if (gesture === "pinch" && pointers.size >= 2 && pinchStart) {
+      const pts = [...pointers.values()];
+      const d = Math.max(Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y), 1);
+      const mx = (pts[0].x + pts[1].x) / 2, my = (pts[0].y + pts[1].y) / 2;
+      scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, pinchStart.scale * d / pinchStart.d));
+      camX = pinchStart.wx - (mx - viewW / 2) / scale;
+      camY = pinchStart.wy - (my - viewH / 2) / scale;
+      syncZoomSlider();
+      draw();
+      return;
+    }
+
+    if (!downInfo) return;
+    const dx = sx - downInfo.sx, dy = sy - downInfo.sy;
+    if (!downInfo.moved && Math.hypot(dx, dy) > DRAG_THRESHOLD) {
+      downInfo.moved = true;
+      if (gesture === "pan") canvas.classList.add("panning");
+    }
+    if (!downInfo.moved) return;
+
+    if (gesture === "paint") {
+      paintAtScreen(sx, sy, paintValue);
+      draw(); updateStats();
+    } else {
+      camX = downInfo.camX - dx / scale;
+      camY = downInfo.camY - dy / scale;
+      draw();
+    }
+  });
+
+  function endPointer(e) {
+    const was = pointers.get(e.pointerId);
+    pointers.delete(e.pointerId);
+    canvas.classList.remove("panning");
+
+    if (gesture === "pinch") {
+      if (pointers.size < 2) { gesture = null; pinchStart = null; }
+      downInfo = null;
+      return;
+    }
+    if (downInfo && was && !downInfo.moved && gesture === "pan") {
+      // 沒有拖動 → 點擊：切換格子
+      const [wx, wy] = screenToWorld(downInfo.sx, downInfo.sy);
+      toggleCell(Math.floor(wx), Math.floor(wy));
+    }
+    downInfo = null;
+    gesture = null;
+  }
+  canvas.addEventListener("pointerup", endPointer);
+  canvas.addEventListener("pointercancel", (e) => {
+    pointers.delete(e.pointerId);
+    downInfo = null; gesture = null; pinchStart = null;
+    canvas.classList.remove("panning");
+  });
+  canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    const [sx, sy] = canvasPos(e);
+    let dy = e.deltaY;
+    if (e.deltaMode === 1) dy *= 16; else if (e.deltaMode === 2) dy *= viewH;
+    const factor = Math.exp(-dy * 0.0015);
+    zoomAt(factor, sx, sy);
+  }, { passive: false });
+
+  // ---------- 按鈕 ----------
+  btnPlay.addEventListener("click", () => {
+    const next = !running;
+    if (next && challengeActive() && chResult) return;
+    if (next) SFX.playStart(); else SFX.playPause();
+    setRunning(next);
+  });
+  document.getElementById("btnStep").addEventListener("click", () => { setRunning(false); if (!(challengeActive() && chResult)) { SFX.step(); step(); } });
+  document.getElementById("btnClear").addEventListener("click", () => { setRunning(false); clearAll(); });
+  document.getElementById("btnRandom").addEventListener("click", () => { setRunning(false); randomize(); });
+  document.getElementById("btnHome").addEventListener("click", goHome);
+  document.getElementById("btnFit").addEventListener("click", fitAll);
+  document.getElementById("pattern").addEventListener("change", (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    placePattern(v);
+    e.target.value = "";
+  });
+  document.getElementById("speed").addEventListener("input", (e) => {
+    fps = Number(e.target.value);
+    if (running) setRunning(true);
+    else updateStats();
+  });
+  zoomSlider.addEventListener("input", (e) => {
+    zoomAt(sliderToScale(Number(e.target.value)) / scale, viewW / 2, viewH / 2);
+  });
+  document.getElementById("grid").addEventListener("change", (e) => {
+    showGrid = e.target.checked;
+    draw();
+  });
+
+  // ---------- 規則 UI ----------
+  const listNums = (arr) => {
+    const ns = arr.map((v, i) => v ? i : null).filter(v => v !== null);
+    return ns.length ? ns.map(n => `<code>${n}</code>`).join("、") : "（無）";
+  };
+  function syncRuleUI() {
+    const str = ruleToString();
+    elRuleText.value = str;
+    for (const cb of ruleGrid.querySelectorAll('input[type="checkbox"]')) {
+      const n = Number(cb.dataset.n);
+      cb.checked = cb.dataset.kind === "B" ? birth[n] : survive[n];
+    }
+    const opt = [...elRulePreset.options].find(o => o.value.toUpperCase() === str);
+    for (const o of elRulePreset.options) if (o.value === "custom") o.hidden = !!opt;
+    elRulePreset.value = opt ? opt.value : "custom";
+    elRuleDesc.innerHTML =
+      "每個細胞依八鄰格存活數決定下一代：<br />" +
+      `· 死細胞鄰格為 ${listNums(birth)} → 誕生<br />` +
+      `· 活細胞鄰格為 ${listNums(survive)} → 繼續存活<br />` +
+      "· 其餘情況 → 死亡或保持空格";
+    updateStats();
+  }
+  function setRuleMsg(text, kind) {
+    elRuleMsg.textContent = text || "";
+    elRuleMsg.className = "rule-msg" + (kind ? " " + kind : "");
+  }
+  function applyRuleString(text, source) {
+    if (source !== "challenge" && source !== "restore" && ruleLocked()) {
+      setRuleMsg("🔒 本關鎖定規則，回到沙盒或選關後才能更改。", "err");
+      syncRuleUI();
+      return false;
+    }
+    const r = parseRule(text);
+    if (r.error) {
+      setRuleMsg(r.error + " 已保留原規則 " + ruleToString() + "。", "err");
+      // 輸入框與勾選框還原為目前規則
+      syncRuleUI();
+      return false;
+    }
+    birth = r.birth;
+    survive = r.survive;
+    syncRuleUI();
+    setRuleMsg(`已套用 ${ruleToString()}${running ? "（下一代起生效）" : ""}`, "ok");
+    return true;
+  }
+
+  document.getElementById("btnApplyRule").addEventListener("click", () => applyRuleString(elRuleText.value, "text"));
+  elRuleText.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applyRuleString(elRuleText.value, "text"); }
+  });
+  elRulePreset.addEventListener("change", () => {
+    if (elRulePreset.value === "custom") return;
+    applyRuleString(elRulePreset.value, "preset");
+  });
+  ruleGrid.addEventListener("change", (e) => {
+    const cb = e.target;
+    if (!cb.matches('input[type="checkbox"]')) return;
+    if (ruleLocked()) { syncRuleUI(); setRuleMsg("🔒 本關鎖定規則", "err"); return; }
+    const n = Number(cb.dataset.n);
+    if (cb.dataset.kind === "B") {
+      if (n === 0 && cb.checked) {
+        cb.checked = false;
+        setRuleMsg("無限棋盤不支援 B0：每個空格都會誕生，整個平面會瞬間填滿。", "err");
+        return;
+      }
+      birth[n] = cb.checked;
+    } else {
+      survive[n] = cb.checked;
+    }
+    syncRuleUI();
+    setRuleMsg(`已套用 ${ruleToString()}${running ? "（下一代起生效）" : ""}`, "ok");
+  });
+  syncRuleUI();
+
+  window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) || "";
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    // v32：本關說明開著時，忽略所有遊戲快捷鍵（開始/單步/隨機/清空/視角/回首頁）
+    if (document.body.classList.contains("brief-open") ||
+        (typeof elInfoPanel !== "undefined" && elInfoPanel && !elInfoPanel.hidden)) return;
+    if (e.code === "Space") { e.preventDefault(); setRunning(!running); }
+    else if (e.key === "n" || e.key === "N") { setRunning(false); if (!(challengeActive() && chResult)) step(); }
+    else if (e.key === "r" || e.key === "R") { setRunning(false); randomize(); }
+    else if (e.key === "c" || e.key === "C") { setRunning(false); clearAll(); }
+    else if (e.key === "f" || e.key === "F") { fitAll(); }
+    else if (e.key === "0") { goHome(); }
+    else if (e.key === "ArrowLeft")  { camX -= (viewW / scale) * 0.15; draw(); }
+    else if (e.key === "ArrowRight") { camX += (viewW / scale) * 0.15; draw(); }
+    else if (e.key === "ArrowUp")    { camY -= (viewH / scale) * 0.15; draw(); }
+    else if (e.key === "ArrowDown")  { camY += (viewH / scale) * 0.15; draw(); }
+  });
+
+  window.addEventListener("resize", resize);
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(box);
+
+
+  // ==================== 挑戰模式 ====================
+  function computeNext(src) {
+    const counts = new Map();
+    for (const k of src) {
+      const x = keyX(k), y = keyY(k);
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (dx === 0 && dy === 0) continue;
+          const nk = key(x + dx, y + dy);
+          counts.set(nk, (counts.get(nk) || 0) + 1);
+        }
+      }
+    }
+    const next = new Set();
+    for (const [k, c] of counts) {
+      if (src.has(k) ? survive[c] : birth[c]) next.add(k);
+    }
+    return next;
+  }
+  function sameSet(a, b) {
+    if (a.size !== b.size) return false;
+    for (const k of a) if (!b.has(k)) return false;
+    return true;
+  }
+  function isStillLife(s) {
+    return s.size > 0 && sameSet(s, computeNext(s));
+  }
+  function isPeriod2(s) {
+    if (s.size === 0) return false;
+    const n1 = computeNext(s);
+    if (sameSet(s, n1)) return false;
+    return sameSet(s, computeNext(n1));
+  }
+  // 以「切比雪夫距離 ≤ gap」相連的群組
+  function components(s, gap = 2) {
+    const unseen = new Set(s);
+    const comps = [];
+    while (unseen.size) {
+      const start = unseen.values().next().value;
+      unseen.delete(start);
+      const stack = [start];
+      const comp = [];
+      while (stack.length) {
+        const k = stack.pop();
+        comp.push(k);
+        const x = keyX(k), y = keyY(k);
+        for (let dx = -gap; dx <= gap; dx++) {
+          for (let dy = -gap; dy <= gap; dy++) {
+            if (dx === 0 && dy === 0) continue;
+            const nk = key(x + dx, y + dy);
+            if (unseen.has(nk)) { unseen.delete(nk); stack.push(nk); }
+          }
+        }
+      }
+      comps.push(comp);
+    }
+    return comps;
+  }
+  // 滑翔機的四個演化相位：永遠是 5 格，外框 3×3
+  // 滑翔機：4 個演化相位 × 4 個方向 = 16 種形狀（正規化到 3×3 外框、依座標排序）
+  const GLIDER_PHASES = new Set([
+    "0,2;1,0;1,2;2,1;2,2",
+    "0,0;1,1;1,2;2,0;2,1",
+    "0,1;1,2;2,0;2,1;2,2",
+    "0,0;0,2;1,1;1,2;2,1",
+    "0,1;0,2;1,0;1,2;2,2",
+    "0,0;0,1;1,1;1,2;2,0",
+    "0,0;0,1;0,2;1,2;2,1",
+    "0,1;1,1;1,2;2,0;2,2",
+    "0,0;1,0;1,2;2,0;2,1",
+    "0,2;1,0;1,1;2,1;2,2",
+    "0,1;1,0;2,0;2,1;2,2",
+    "0,0;0,2;1,0;1,1;2,1",
+    "0,0;0,1;1,0;1,2;2,0",
+    "0,1;0,2;1,0;1,1;2,2",
+    "0,0;0,1;0,2;1,0;2,1",
+    "0,1;1,0;1,1;2,0;2,2",
+  ]);
+  function isGliderShape(comp) {
+    if (comp.length !== 5) return false;
+    const xs = comp.map(keyX), ys = comp.map(keyY);
+    const mx = Math.min(...xs), my = Math.min(...ys);
+    if (Math.max(...xs) - mx !== 2 || Math.max(...ys) - my !== 2) return false;
+    const sig = comp.map((k, i) => [xs[i] - mx, ys[i] - my])
+      .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      .map(p => p[0] + "," + p[1]).join(";");
+    return GLIDER_PHASES.has(sig);
+  }
+  function countGliders(s) {
+    let n = 0;
+    for (const c of components(s, 2)) if (isGliderShape(c)) n++;
+    return n;
+  }
+  function centroidOf(s) {
+    const bb = bboxOf(s);
+    if (!bb) return null;
+    return [(bb.minX + bb.maxX) / 2, (bb.minY + bb.maxY) / 2];
+  }
+  function bboxOf(s) {
+    if (s.size === 0) return null;
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const k of s) {
+      const x = keyX(k), y = keyY(k);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+    }
+    return { minX, minY, maxX, maxY };
+  }
+  function extentOf(s) {
+    const bb = bboxOf(s);
+    return bb ? Math.max(bb.maxX - bb.minX + 1, bb.maxY - bb.minY + 1) : 0;
+  }
+  // 關於質心的四向對稱 + 對角對稱（正方形對稱）
+  function isSquareSymmetric(s) {
+    const c = centroidOf(s);
+    if (!c) return false;
+    for (const k of s) {
+      const x = keyX(k) - c[0], y = keyY(k) - c[1];
+      const mirrors = [[-x, y], [x, -y], [-x, -y], [y, x], [-y, x], [y, -x], [-y, -x]];
+      for (const [mx, my] of mirrors) {
+        if (!s.has(key(mx + c[0], my + c[1]))) return false;
+      }
+    }
+    return true;
+  }
+
+  const cellsFromPattern = (name) => PATTERNS[name].map(([x, y]) => [x, y]);
+  function centeredCells(pts) {
+    const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+    const ox = Math.floor((Math.min(...xs) + Math.max(...xs)) / 2);
+    const oy = Math.floor((Math.min(...ys) + Math.max(...ys)) / 2);
+    return pts.map(([x, y]) => [x - ox, y - oy]);
+  }
+  const CORAL_SEED = [
+      [-8,-8],[-8,-7],[-8,-6],[-8,-4],[-8,-3],[-8,-2],[-8,0],[-8,3],
+      [-8,6],[-8,7],[-7,-8],[-7,-7],[-7,-6],[-7,-5],[-7,-3],[-7,-2],
+      [-7,4],[-7,6],[-7,7],[-6,-8],[-6,-7],[-6,-6],[-6,-5],[-6,-4],
+      [-6,-3],[-6,0],[-6,1],[-6,4],[-6,5],[-6,6],[-6,7],[-5,-8],
+      [-5,-5],[-5,-3],[-5,-1],[-5,0],[-5,1],[-5,2],[-5,3],[-5,5],
+      [-5,6],[-4,-8],[-4,-7],[-4,-1],[-4,0],[-4,1],[-4,4],[-3,-8],
+      [-3,-7],[-3,-6],[-3,-5],[-3,-4],[-3,2],[-3,3],[-3,4],[-3,6],
+      [-2,-8],[-2,-7],[-2,-6],[-2,-5],[-2,-4],[-2,1],[-2,2],[-2,4],
+      [-2,5],[-2,6],[-2,7],[-1,-6],[-1,-2],[-1,-1],[-1,0],[-1,3],
+      [-1,4],[-1,5],[-1,6],[-1,7],[0,-5],[0,-4],[0,-3],[0,-2],
+      [0,-1],[0,0],[0,2],[0,4],[0,5],[0,6],[0,7],[1,-7],
+      [1,-5],[1,-3],[1,-2],[1,1],[1,2],[1,5],[2,-8],[2,-7],
+      [2,-5],[2,-4],[2,-2],[2,-1],[2,0],[2,2],[2,3],[2,4],
+      [2,5],[2,6],[2,7],[3,-8],[3,-7],[3,-6],[3,-5],[3,-4],
+      [3,-3],[3,-2],[3,-1],[3,0],[3,4],[4,-8],[4,-7],[4,-4],
+      [4,-3],[4,-2],[4,-1],[4,1],[4,2],[4,5],[4,7],[5,-8],
+      [5,-7],[5,-5],[5,-3],[5,-2],[5,0],[5,2],[5,5],[5,7],
+      [6,-8],[6,-7],[6,-6],[6,-5],[6,-4],[6,-2],[6,-1],[6,0],
+      [6,1],[6,5],[6,6],[6,7],[7,-8],[7,-7],[7,-6],[7,-5],
+      [7,-4],[7,-3],[7,-2],[7,-1],[7,0],[7,2],[7,3],[7,4],
+      [7,5],[7,6]
+  ];
+
+  const starStr = (n) => "★★★".slice(0, n) + "☆☆☆".slice(0, 3 - n);
+
+  // 關卡定義。check(s) 回傳 {win, lose, stars, progress}
+  const RULES_STORY = "棋盤上有很多小格子。亮起來的格子＝「活著的小生命」😊，暗的＝空的。時間一格格往前走時：一個空格旁邊如果剛好有 3 個小生命，就會「誕生」變亮；一個還活著的格子，旁邊有 2 或 3 個夥伴，它就繼續活；太孤單（少於 2）或太擠（多於 3）就會消失。這叫康威生命遊戲。我們的冒險叫「生命起源小旅程」——看簡單規則怎麼變出好玩的形狀！（這是玩具模型，不是真的細胞喔。）";
+
+  const CHALLENGES = [
+    {
+      id: "glider-trip",
+      genLimit: 240,
+      maxLive: 5,
+      limitText: "限制：本關固定 5 格滑翔機，不能加格子",
+      howTo: "看下方棋盤：已有一隻小滑翔機。本關固定 5 格滑翔機，不能加格子。不用選圖樣、也不要再點格子。按下「開始」，看它斜斜飛走；飛得夠遠就過關。",
+      story: "這一關不用你選圖案！系統已放好一架「滑翔機」。加格子或換圖樣會失敗／打亂，只要按「開始」看它飛。",
+      title: "滑翔機遠征",
+      desc: "故事：這一關不用你選圖案！系統已放好一架「滑翔機」。加格子或換圖樣會失敗／打亂，只要按「開始」看它飛。",
+      goal: "通關條件：不可新增細胞；活細胞包圍盒中心相對起點位移 ≥ 12 格；全程不可全滅。",
+      goalClear: "本關固定 5 格滑翔機，不能加格子；包圍盒中心相對起點位移 ≥ 12；全程不可全滅。",
+      starText: "★★★ 第 50 代前達成　★★ 第 90 代前　★ 之後達成",
+      bioFact: "訊息可移動：生命常靠分子「信使」（如 mRNA）把指令送到別處，不必整團細胞搬家。滑翔機像一則可傳遞的小圖案。",
+      rule: "B3/S23", lockRule: true, lockEdit: true,
+      start: () => centeredCells(cellsFromPattern("glider")),
+      init(s) { s.startCenter = centroidOf(live); s.startCells = live.size; },
+      check(s) {
+        if (live.size === 0) return { lose: true, reason: "滑翔機消失了！" };
+        if (live.size > s.startCells) return { lose: true, reason: "棋盤上多了其他細胞，請按「再玩一次」，只用原本那架滑翔機。" };
+        const c = centroidOf(live);
+        const d = Math.max(Math.abs(c[0] - s.startCenter[0]), Math.abs(c[1] - s.startCenter[1]));
+        const progress = `位移 ${fmt(d)} / 12 格 · 第 ${generation} 代`;
+        if (d >= 12) return { win: true, stars: generation <= 50 ? 3 : generation <= 90 ? 2 : 1, progress, why: "滑翔機只用原本那 5 格，就自己斜斜飛遠了，離起點已超過 12 格。" };
+        if (generation >= 240) return { lose: true, reason: "240 代內沒有飛得夠遠。" };
+        return { progress };
+      },
+    },
+    {
+      id: "population",
+      genLimit: 200,
+      maxLive: 20,
+      maxEdits: 20,
+      limitText: "限制：開始前最多放 20 個活格子、最多 20 次操作",
+      howTo: "看下方「圖樣」或自己點格子畫畫。開始前最多放 20 個活格子、最多 20 次操作。佈置好小生命後，按「開始」，在 200 代內讓活格子峰值 ≥ 120（演化中長出來的不算超過限制）。注意：若圖案提早穩定不動，就會失敗！",
+      story: "空空的世界好冷清！請你當小小造物主，自己選圖樣或畫出一些小生命，再按開始看會不會熱鬧起來。",
+      title: "人煙旺盛",
+      desc: "故事：空空的世界好冷清！請你當小小造物主，自己選圖樣或畫出一些小生命，再按開始看會不會熱鬧起來。",
+      goal: "通關條件：200 代內，活細胞數峰值 ≥ 120。",
+      goalClear: "開始前最多 20 個活格子、最多 20 次操作；200 代內，活細胞峰值 ≥ 120。若圖案提早穩定不動（變成靜物），會失敗。",
+      starText: "★★★ 峰值 ≥ 250　★★ 峰值 ≥ 180　★ 峰值 ≥ 120",
+      bioFact: "族群增長：資源足夠時繁殖加快；接近環境負荷就會減速——這是邏輯斯蒂增長的直覺。",
+      rule: "B3/S23", lockRule: true, lockEdit: false,
+      start: () => [],
+      init(s) { s.peak = 0; },
+      check(s) {
+        s.peak = Math.max(s.peak, live.size);
+        const progress = `峰值 ${s.peak} / 120 · 第 ${generation} / 200 代`;
+        if (s.peak >= 120) return { win: true, stars: s.peak >= 250 ? 3 : s.peak >= 180 ? 2 : 1, progress, why: `活格子數曾經衝到 ${s.peak} 個，達到 120 的目標，而且是在第 200 代前。` };
+        // 運行後：非空圖案提早變成靜物（下一代完全一樣）→ 活格子不會再變多，立刻失敗
+        if (generation >= 1 && live.size > 0 && isStillLife(live)) {
+          return { lose: true, progress: `峰值 ${s.peak} / 120 · 第 ${generation} 代 · 已穩定 ✘`, reason: `圖案已經穩定不動了，活格子不會再變多（峰值只有 ${s.peak}，目標 120），所以失敗。請再試一次，讓它熱鬧一陣子！` };
+        }
+        if (generation >= 200) return { lose: true, reason: `200 代內峰值只有 ${s.peak}。試試用「圖樣」放會熱鬧長大的小圖，但開始前不要超過 20 格！` };
+        return { progress };
+      },
+    },
+    {
+      id: "seeds-storm",
+      genLimit: 30,
+      maxLive: 5,
+      limitText: "限制：本關固定 5 格種子，不能加格子",
+      howTo: "棋盤種子已放好（5 格），本關固定 5 格種子，不能加格子、不能改圖、也不用選圖樣。直接按「開始」，活到第 30 代且峰值曾 ≥ 40，別全滅。",
+      story: "換了「種子」規則，世界會像爆米花一樣蹦出新生命。格子已放好，你只要按開始、撐住別全滅。",
+      title: "種子狂潮",
+      desc: "故事：換了「種子」規則，世界會像爆米花一樣蹦出新生命。格子已放好，你只要按開始、撐住別全滅。",
+      goal: "通關條件：撐到第 30 代，且活細胞數峰值曾 ≥ 40；全程不可全滅。",
+      goalClear: "本關固定 5 格種子，不能加格子；撐到第 30 代，且期間活細胞峰值 ≥ 40；不可全滅。",
+      starText: "★★★ 峰值 ≥ 150　★★ 峰值 ≥ 80　★ 峰值 ≥ 40",
+      bioFact: "臨界爆發：簡單規則在臨界附近會突然變複雜；早期地球的化學網絡也可能突然「活起來」。",
+      rule: "B2/S", lockRule: true, lockEdit: true,
+      start: () => centeredCells(cellsFromPattern("glider")),
+      init(s) { s.peak = 0; },
+      check(s) {
+        s.peak = Math.max(s.peak, live.size);
+        const progress = `峰值 ${s.peak} / 40 · 第 ${generation} / 30 代`;
+        if (live.size === 0) return { lose: true, reason: "種子全部枯萎了。" };
+        if (generation >= 30) {
+          if (s.peak >= 40) return { win: true, stars: s.peak >= 150 ? 3 : s.peak >= 80 ? 2 : 1, progress, why: `撐到了第 30 代，一路沒有全滅，期間活格子最多有 ${s.peak} 個（目標 40）。` };
+          return { lose: true, reason: `撐到了第 30 代，但峰值只有 ${s.peak}。` };
+        }
+        return { progress };
+      },
+    },
+    {
+      id: "still-life",
+      maxLive: 6,
+      maxEdits: 6,
+      limitText: "限制：最多 6 個活格子、最多 6 次操作",
+      howTo: "最多 6 個活格子、最多 6 次操作。畫好後按「開始」；一穩定不動就通關。",
+      story: "有些形狀按開始後完全不動，像睡覺的石頭。請你自己畫一個小小的、會睡著的形狀（最多 6 格）。",
+      title: "靜物課",
+      desc: "故事：有些形狀按開始後完全不動，像睡覺的石頭。請你自己畫一個小小的、會睡著的形狀。",
+      goal: "通關條件：非空靜物（下一代完全不變），且活細胞數 ≤ 6。",
+      goalClear: "活細胞 ≤ 6、操作 ≤ 6；按開始後一穩定即通關。",
+      starText: "★★★ ≤ 4 次操作　★★ ≤ 6 次（不可超過）",
+      bioFact: "穩態：細胞用回饋維持相對穩定的內環境。靜物像還能自我維持、暫時不動的結構。",
+      rule: "B3/S23", lockRule: true, lockEdit: false,
+      start: () => [],
+      init(s) { s.edits = 0; },
+      check(s) {
+        const maxL = 6;
+        const still = live.size > 0 && isStillLife(live);
+        if (generation < 1) {
+          const hint = live.size === 0 ? "先畫一個小形狀（最多 6 格）" : "畫好後請按「開始」；穩定不動就通關";
+          return { progress: `活細胞 ${live.size} / ≤${maxL} · 操作 ${s.edits} / 6 · ${hint}` };
+        }
+        // 運行後：一達到穩定且格數合法 → 立刻通關
+        if (still && live.size <= maxL) {
+          const progress = `活細胞 ${live.size} / ≤${maxL} · 第 ${generation} 代 · 已穩定 ✔`;
+          return {
+            win: true,
+            stars: s.edits <= 4 ? 3 : 2,
+            progress,
+            why: "你的圖形每一代都完全一樣，沒有格子誕生或消失——這就是「靜物」。演化已自動暫停。",
+          };
+        }
+        if (still && live.size > maxL) {
+          return { progress: `活細胞 ${live.size} / ≤${maxL} · 已穩定但格子太多（本關上限 ${maxL}），演化已自動暫停` };
+        }
+        return { progress: `活細胞 ${live.size} / ≤${maxL} · 操作 ${s.edits} 次 · 第 ${generation} 代 · 還會動` };
+      },
+    },
+    {
+      id: "heartbeat",
+      maxLive: 8,
+      maxEdits: 10,
+      limitText: "限制：最多 8 個活格子、最多 10 次操作",
+      howTo: "最多 8 個活格子、最多 10 次操作。請自己畫（或用「圖樣」放）一個會跳的小圖，例如直向三格閃爍器。按「開始」或「單步」，做出兩步來回的心跳（A→B→A）。",
+      story: "有些形狀會一下亮一下暗，像小心臟在跳。請你畫一個會「咚—咚」來回跳兩步的圖。",
+      title: "心跳",
+      desc: "故事：有些形狀會一下亮一下暗，像小心臟在跳。請你畫一個會「咚—咚」來回跳兩步的圖。",
+      goal: "通關條件：目前不是靜物，但演化兩代後回到原樣（週期 2）。",
+      goalClear: "活格子 ≤ 8、操作 ≤ 10；做出週期 2 振盪器：不是靜物，但兩代後回到原樣。",
+      starText: "★★★ ≤ 3 次操作　★★ ≤ 6 次　★ 更多操作",
+      bioFact: "週期：心跳、晝夜節律都是振盪；生命常用週期訊號來同步代謝。",
+      rule: "B3/S23", lockRule: true, lockEdit: false,
+      start: () => [],
+      init(s) { s.edits = 0; },
+      check(s) {
+        // 與靜物課相同：先運行／單步後才告知能否通關
+        const osc = isPeriod2(live);
+        if (generation < 1) {
+          const hint = live.size === 0 ? "先畫一個會跳的小圖" : "畫好後請按「開始」或「單步」，跑起來才告訴你能不能過關";
+          return { progress: `活細胞 ${live.size} · 操作 ${s.edits} 次 · ${hint}` };
+        }
+        const progress = `活細胞 ${live.size} · 操作 ${s.edits} 次 · 第 ${generation} 代 · ${osc ? "週期 2 ✔" : "還不是週期 2"}`;
+        if (osc) return { win: true, stars: s.edits <= 3 ? 3 : s.edits <= 6 ? 2 : 1, progress, why: "圖案走兩代又回到原樣（A→B→A），像心跳一樣，所以是週期 2 振盪器。演化已自動暫停。" };
+        return { progress };
+      },
+    },
+    {
+      id: "gnarl",
+      genLimit: 60,
+      maxLive: 1,
+      limitText: "限制：本關固定 1 格種子，不能加格子",
+      howTo: "棋盤已放好一顆種子（1 格），本關固定 1 格種子，不能加格子、不能改圖、不用選圖樣。直接按「開始」，看它像花一樣對稱長大到夠大。",
+      story: "規則變成「瘤」：從一顆種子開始會像花一樣對稱長大。格子已放好，看它變魔術！",
+      title: "瘤 Gnarl",
+      desc: "故事：規則變成「瘤」：從一顆種子開始會像花一樣對稱長大。格子已放好，看它變魔術！",
+      goal: "通關條件：第 7 代或之後，活細胞 ≥ 16，且圖案保持正方形對稱。",
+      goalClear: "本關固定 1 格種子，不能加格子；第 7 代或之後：活細胞 ≥ 16，且圖案保持正方形對稱。",
+      starText: "按「開始」讓它演化；越早在對稱狀態下達標，星數越高",
+      bioFact: "對稱萌發：許多生物從單細胞卵裂長出對稱體制；對稱往往能節省發育指令。",
+      rule: "B1/S1", lockRule: true, lockEdit: true,
+      start: () => [[0, 0]],
+      check(s) {
+        const sym = isSquareSymmetric(live);
+        const progress = `第 ${generation} 代 · 活細胞 ${live.size} · ${sym ? "對稱 ✔" : "不對稱"}`;
+        if (live.size === 0) return { lose: true, reason: "全部消失了。" };
+        if (generation >= 7 && live.size >= 16 && sym) {
+          return { win: true, stars: generation <= 7 ? 3 : generation <= 15 ? 2 : 1, progress, why: `在第 ${generation} 代，活格子長到 ${live.size} 個（目標 16），而且圖案保持正方形對稱。` };
+        }
+        if (generation >= 60) return { lose: true, reason: "沒有在期限內看到對稱的大圖案。" };
+        return { progress };
+      },
+    },
+    {
+      id: "coral",
+      genLimit: 400,
+      maxLive: 162,
+      limitText: "限制：珊瑚種子（162 格）已放好，不能加格子",
+      howTo: "珊瑚種子已放好（162 格），本關不能加格子、不能改圖、不用選圖樣。直接按「開始」，看它慢慢往外長到夠大。",
+      story: "這關像海底珊瑚，會慢慢往外長。種子已放好，按開始看礁長多大。",
+      title: "珊瑚 Coral",
+      desc: "故事：這關像海底珊瑚，會慢慢往外長。種子已放好，按開始看礁長多大。",
+      goal: "通關條件：活細胞包圍盒的較長邊 ≥ 40 格。",
+      goalClear: "珊瑚種子已放好，不能加格子；活細胞包圍盒較長邊 ≥ 40 格。",
+      starText: "★★★ 第 110 代前　★★ 第 170 代前　★ 之後",
+      bioFact: "群體堆疊：珊瑚蟲分泌骨骼層層堆積成礁，像「活著的結構」向外擴張。",
+      rule: "B3/S45678", lockRule: true, lockEdit: true,
+      start: () => CORAL_SEED,
+      check(s) {
+        const ext = extentOf(live);
+        const progress = `範圍邊長 ${ext} / 40 · 第 ${generation} 代`;
+        if (live.size === 0) return { lose: true, reason: "珊瑚死光了。" };
+        if (ext >= 40) return { win: true, stars: generation <= 110 ? 3 : generation <= 170 ? 2 : 1, progress, why: `珊瑚往外長，範圍的較長邊達到 ${ext} 格（目標 40）。` };
+        if (generation >= 400) return { lose: true, reason: "珊瑚沒有長得夠大。" };
+        return { progress };
+      },
+    },
+    {
+      id: "gosper-gun",
+      genLimit: 200,
+      maxLive: 36,
+      maxEdits: 12,
+      limitText: "限制：不能加新格子（開始時 36 格），最多 12 次操作",
+      howTo: "滑翔機槍已放好（36 格）。不能加新格子，但可以擦掉格子，最多 12 次操作（小心別弄壞槍！）。本關可直接按「開始」；等到同時至少有 3 架獨立滑翔機。",
+      story: "這是一座會「吐出」滑翔機的小工廠。按開始，數一數天上同時飛著幾架。",
+      title: "槍械試射",
+      desc: "故事：這是一座會「吐出」滑翔機的小工廠。按開始，數一數天上同時飛著幾架。",
+      goal: "通關條件：第 200 代前，同時存在至少 3 架獨立滑翔機。",
+      goalClear: "不能加新格子、操作 ≤ 12；第 200 代前，棋盤上同時存在 ≥ 3 架獨立滑翔機。",
+      starText: "★★★ 第 100 代前　★★ 第 140 代前　★ 之後",
+      bioFact: "持續產出：核糖體像產線反覆組裝蛋白質；有穩定「工廠」，複雜生命才撐得住。",
+      rule: "B3/S23", lockRule: true, lockEdit: false,
+      start: () => centeredCells(cellsFromPattern("gosper")),
+      check(s) {
+        const n = countGliders(live);
+        const progress = `獨立滑翔機 ${n} / 3 · 第 ${generation} / 200 代`;
+        if (n >= 3) return { win: true, stars: generation <= 100 ? 3 : generation <= 140 ? 2 : 1, progress, why: `棋盤上同時有 ${n} 架獨立滑翔機（目標 3），而且在第 200 代前。` };
+        if (generation >= 200) return { lose: true, reason: "滑翔機槍被破壞了嗎？" };
+        return { progress };
+      },
+    },
+  ];
+
+  // ---------- 狀態 ----------
+  let appMode = "sandbox";       // 'sandbox' | 'challenge'
+  let challengeIdx = -1;         // -1 = 選關畫面
+  let chState = null;            // 本關暫存
+  let chResult = null;           // null | 'win' | 'lose'
+
+  // 錄製「開始演化後」的過程，供「重新播放這次」（演示，不是重試）
+  let runTape = null;
+  function stopPlayback() {
+    playbackMode = false;
+    if (playbackTimer) { clearTimeout(playbackTimer); playbackTimer = null; }
+  }
+  function snapshotLive() { return Array.from(live); }
+  function restoreLive(keys) { live = new Set(keys || []); }
+  function recordFrame() {
+    if (!challengeActive() || playbackMode || !runTape) return;
+    if (runTape.frames.length >= REC_CAP) return;
+    runTape.frames.push({ gen: generation, cells: snapshotLive() });
+  }
+  const REC_CAP = 450; // 最多錄 450 格畫面（珊瑚 400 代也夠）
+  function beginRunTape() {
+    if (!challengeActive() || playbackMode) return;
+    runTape = {
+      challengeId: CHALLENGES[challengeIdx] && CHALLENGES[challengeIdx].id,
+      frames: [{ gen: generation, cells: snapshotLive() }],
+      outcome: null,
+    };
+    syncHudPlaybackBtn();
+  }
+  function finalizeRunTape(outcome) {
+    if (!runTape) return;
+    runTape.outcome = outcome;
+    const lastF = runTape.frames[runTape.frames.length - 1];
+    const last = (lastF && lastF.cells) || [];
+    const now = snapshotLive();
+    if (last.length !== now.length || last.some((k, i) => k !== now[i])) {
+      if (runTape.frames.length < REC_CAP) runTape.frames.push({ gen: generation, cells: now });
+    }
+    syncHudPlaybackBtn();
+  }
+  function hasRunTape() {
+    return !!(runTape && runTape.frames && runTape.frames.length >= 2);
+  }
+  // HUD「重新播放」：只在本關已有結果（過關／失敗）且錄到過程時出現
+  function syncHudPlaybackBtn() {
+    const b = document.getElementById("hudPlayback");
+    let showPlay = false;
+    try { showPlay = challengeActive() && !!chResult && hasRunTape(); } catch (_) { showPlay = false; }
+    if (b) b.hidden = !showPlay;
+    const n = document.getElementById("hudNext");
+    let showNext = false;
+    try {
+      showNext = challengeActive() && chResult === "win" && challengeIdx < CHALLENGES.length - 1;
+    } catch (_) { showNext = false; }
+    if (n) n.hidden = !showNext;
+  }
+  function playRunTape() {
+    if (!hasRunTape()) {
+      flashHint("還沒有可播放的過程——請先按「開始」跑完一回合");
+      return;
+    }
+    stopPlayback();
+    hideToast();
+    setRunning(false);
+    playbackMode = true;
+    const frames = runTape.frames;
+    let i = 0;
+    // 重新播放用 3 倍速（小朋友等不及慢慢看）
+    const delay = Math.max(20, Math.round(1000 / Math.max(1, fps) / 3));
+    function tick() {
+      if (!playbackMode) return;
+      const f = frames[i] || {};
+      restoreLive(f.cells);
+      generation = (f.gen != null) ? f.gen : i;
+      draw();
+      updateStats();
+      if (elMode) elMode.textContent = "重新播放 " + i + " / " + (frames.length - 1);
+      i++;
+      if (i >= frames.length) {
+        // 播完停在最後一格，不再彈出結果卡（棋盤保持最後畫面）
+        playbackMode = false;
+        playbackTimer = null;
+        if (elMode) elMode.textContent = "播放完畢";
+        return;
+      }
+      playbackTimer = setTimeout(tick, delay);
+    }
+    tick();
+  }
+  let sandboxSnapshot = null;
+  const STORE_KEY = "conwayLife.challengeBest.v1";
+  let best = {};
+  try { best = JSON.parse(localStorage.getItem(STORE_KEY) || "{}") || {}; } catch (_) { best = {}; }
+  function saveBest() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(best)); } catch (_) {}
+    applyLocks();
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const elModeSandbox = $("modeSandbox"), elModeChallenge = $("modeChallenge");
+  const elTotalStars = $("totalStars"), elListStars = $("listStars");
+  const elListPanel = $("challengeListPanel"), elInfoPanel = $("challengeInfoPanel");
+  const elList = $("challengeList");
+  const elHudLeft = $("hudDashLeft"), elHudRight = $("hudDashRight");
+  const elHudTitle = $("hudTitle"), elHudProgress = $("hudProgress"), elHudLock = $("hudLock");
+  function setChallengeHud(on) {
+    if (elHudLeft) elHudLeft.hidden = !on;
+    if (elHudRight) elHudRight.hidden = !on;
+    document.body.classList.toggle("challenge-dash-on", !!on);
+  }
+  const elToast = $("toast"), elToastTitle = $("toastTitle"), elToastStars = $("toastStars"), elToastText = $("toastText");
+  const elToastNext = $("toastNext");
+  const elPatternSel = $("pattern");
+  const btnClear = $("btnClear"), btnRandom = $("btnRandom");
+  const elRulePanelControls = [elRulePreset, elRuleText, $("btnApplyRule")];
+
+  function challengeActive() {
+    return appMode === "challenge" && challengeIdx >= 0;
+  }
+  
+  // 功能鍵隨通關逐步解鎖（沙盒模式全開）
+  // 通關指定關卡後解鎖對應操作
+  // 第1關：只留開始／暫停＋本關說明（＋速度／縮放／格線）
+  // 過第1關→圖樣／清空／隨機；過第2關→單步；過第2關→規則（第3關換規則可看）；過第3關→原點／顯示全部
+  const FEATURE_UNLOCK_AFTER = {
+    // 通關該關後解鎖（挑戰模式）；沙盒全開
+    pattern: "glider-trip",   // 過第1關 → 圖樣
+    clear: "glider-trip",     // 過第1關 → 清空
+    random: "glider-trip",    // 過第1關 → 隨機
+    step: "population",       // 過第2關 → 單步
+    rules: "population",      // 過第2關 → 規則
+    camera: "seeds-storm",    // 過第3關 → 原點／顯示全部
+  };
+
+  function featureUnlocked(feat) {
+    if (appMode !== "challenge") return true;
+    const need = FEATURE_UNLOCK_AFTER[feat];
+    if (!need) return true;
+    const b = best[need];
+    return !!(b && b.stars > 0);
+  }
+
+  function syncFeatureUnlocks() {
+    document.querySelectorAll("[data-feature]").forEach((el) => {
+      const feat = el.getAttribute("data-feature");
+      el.classList.toggle("ctrl-locked", !featureUnlocked(feat));
+    });
+  }
+
+  function currentChallenge() {
+    return (appMode === "challenge" && challengeIdx >= 0) ? CHALLENGES[challengeIdx] : null;
+  }
+  function maxLiveAllowed() {
+    const c = currentChallenge();
+    return (c && c.maxLive != null) ? c.maxLive : Infinity;
+  }
+  function maxEditsAllowed() {
+    const c = currentChallenge();
+    return (c && c.maxEdits != null) ? c.maxEdits : Infinity;
+  }
+  function allowChallengeEditAction() {
+    if (!challengeActive() || !chState || chResult) return true;
+    const maxE = maxEditsAllowed();
+    if (Number.isFinite(maxE) && chState.edits >= maxE) {
+      flashHint("操作已達上限（" + maxE + " 次），請按「開始」驗證或「重擺本關」");
+      return false;
+    }
+    return true;
+  }
+  function tryAddCell(k) {
+    if (live.has(k)) return false;
+    const maxL = maxLiveAllowed();
+    if (live.size >= maxL) {
+      flashHint("本關最多 " + maxL + " 個活格子");
+      return false;
+    }
+    live.add(k);
+    return true;
+  }
+
+  function editLocked() {
+    return appMode === "challenge" && challengeIdx >= 0 && CHALLENGES[challengeIdx].lockEdit;
+  }
+  function ruleLocked() {
+    return appMode === "challenge" && challengeIdx >= 0 && CHALLENGES[challengeIdx].lockRule;
+  }
+
+  function applyLocks() {
+    syncFeatureUnlocks();
+    const el = editLocked();
+    const rl = ruleLocked();
+    if (elPatternSel) {
+      const featOff = !featureUnlocked("pattern");
+      elPatternSel.disabled = el || featOff;
+      const lab = elPatternSel.closest("label");
+      if (lab && !featOff) {
+        lab.style.opacity = el ? "0.45" : "";
+        lab.style.pointerEvents = el ? "none" : "";
+        lab.title = el ? "本關圖案已放好，不用選圖樣" : "";
+      } else if (lab) {
+        lab.style.opacity = "";
+        lab.style.pointerEvents = "";
+        lab.title = "";
+      }
+    }
+    if (btnClear) btnClear.disabled = el || !featureUnlocked("clear");
+    if (btnRandom) btnRandom.disabled = el || !featureUnlocked("random");
+    const btnStep = $("btnStep");
+    if (btnStep) btnStep.disabled = !featureUnlocked("step");
+    const btnHome = $("btnHome");
+    if (btnHome) btnHome.disabled = !featureUnlocked("camera");
+    const btnFit = $("btnFit");
+    if (btnFit) btnFit.disabled = !featureUnlocked("camera");
+    const btnRules = $("btnToggleRules");
+    if (btnRules) btnRules.disabled = !featureUnlocked("rules");
+    for (const x of elRulePanelControls) {
+      if (x) x.disabled = rl;
+    }
+    if (typeof ruleGrid !== "undefined" && ruleGrid) {
+      for (const cb of ruleGrid.querySelectorAll('input[type="checkbox"]')) {
+        cb.disabled = rl || (cb.dataset.kind === "B" && cb.dataset.n === "0");
+      }
+    }
+    if (rl) {
+      try { setRuleMsg("🔒 本關鎖定規則", ""); } catch (_) {}
+    }
+    // 功能解鎖覆蓋：未解鎖的鍵保持隱藏＋disabled
+    syncFeatureUnlocks();
+  }
+
+
+  function totalStarsText() {
+    let t = 0;
+    for (const c of CHALLENGES) t += (best[c.id] && best[c.id].stars) || 0;
+    return `★ ${t} / ${CHALLENGES.length * 3}`;
+  }
+
+  function renderChallengeList() {
+    elList.innerHTML = "";
+    CHALLENGES.forEach((c, i) => {
+      const b = best[c.id];
+      const btn = document.createElement("button");
+      btn.className = "ch-item" + (b && b.stars ? " cleared" : "") + (i === challengeIdx ? " active" : "");
+      btn.innerHTML =
+        `<span class="num">${b && b.stars ? "✓" : i + 1}</span>` +
+        `<span><span class="name">${i + 1}. ${c.title}</span>` +
+        `<span class="goal list-tip">點進去看本關玩法與小知識</span></span>` +
+        `<span class="stars">${starStr(b ? b.stars : 0)}</span>`;
+      btn.addEventListener("click", () => { SFX.click(); startChallenge(i); });
+      elList.appendChild(btn);
+    });
+    const t = totalStarsText();
+    elListStars.textContent = t;
+    elTotalStars.textContent = t;
+  }
+
+  function renderChallengeInfo() {
+    if (challengeIdx < 0) return;
+    const c = CHALLENGES[challengeIdx];
+    $("chInfoTitle").textContent = `第 ${challengeIdx + 1} 關 · ${c.title}`;
+    const ruleWrap = $("chInfoRuleStory"), ruleText = $("chInfoRuleText");
+    if (ruleWrap && ruleText) {
+      const show = challengeIdx >= 0;
+      ruleWrap.hidden = !show;
+      ruleText.textContent = show ? RULES_STORY : "";
+    }
+    const storyEl = $("chInfoStory"), storyWrap = $("chInfoStoryWrap");
+    if (storyEl) storyEl.textContent = c.story || "";
+    if (storyWrap) storyWrap.hidden = !c.story;
+    const how = $("chInfoHowTo");
+    if (how) {
+      let ht = c.howTo || "";
+      ht = ht.replace(/^你要做什麼[：:]\s*/, "");
+      how.textContent = ht ? ("你要做什麼：" + ht) : "";
+      how.hidden = !ht;
+    }
+    const lim = $("chInfoLimit");
+    if (lim) { lim.textContent = c.limitText || ""; lim.hidden = !c.limitText; }
+    const desc = $("chInfoDesc");
+    if (desc) { desc.textContent = ""; desc.hidden = true; }
+    const clear = c.goalClear || c.goal || "";
+    $("chInfoGoal").textContent = clear.startsWith("通關條件") ? clear : ("通關條件：" + clear);
+    $("chInfoStars").textContent = "評星：" + c.starText;
+    const locks = [];
+    if (c.lockRule) locks.push("本關鎖定規則：" + c.rule);
+    if (c.lockEdit) locks.push("本關棋盤已放好，不能再改細胞");
+    else if (c.maxLive != null) locks.push("本關可點格子／用「圖樣」設計初始圖形（有格子上限）");
+    else locks.push("本關可點格子／用「圖樣」「隨機」設計初始圖形");
+    $("chInfoLock").textContent = locks.join(" · ");
+    const bio = $("chInfoBio");
+    const wrap = $("chInfoBioWrap");
+    if (bio) bio.textContent = c.bioFact || "（本關尚無小知識）";
+    if (wrap) wrap.hidden = false;
+  }
+
+  
+  function setCells(pts) {
+    live = new Set((pts || []).map(([x, y]) => key(x, y)));
+    generation = 0;
+  }
+
+  
+  let hintTimer = null;
+  function flashHint(msg) {
+    const el = $("hudProgress") || $("hudLock") || elHudLock;
+    if (!el) return;
+    const prev = el.textContent;
+    el.textContent = msg;
+    el.style.color = "var(--goal, #c45c26)";
+    if (hintTimer) clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => {
+      el.textContent = prev;
+      el.style.color = "";
+      hintTimer = null;
+    }, 1800);
+    try { SFX.click(); } catch (_) {}
+  }
+
+function showToast(kind, title, stars, text, why) {
+    if (!elToast) return;
+    elToast.hidden = false;
+    elToast.className = "toast " + (kind || "");
+    if (elToastTitle) elToastTitle.textContent = title || "";
+    if (elToastStars) elToastStars.textContent = stars ? starStr(stars) : "";
+    if (elToastText) elToastText.textContent = text || "";
+    const elWhy = $("toastWhy");
+    if (elWhy) {
+      if (kind === "win" && why) {
+        elWhy.hidden = false;
+        elWhy.textContent = "為什麼過關：" + why;
+      } else {
+        elWhy.hidden = true;
+        elWhy.textContent = "";
+      }
+    }
+    const elBio = $("toastBio"), elBioText = $("toastBioText");
+    if (elBio && elBioText) {
+      const fact = (kind === "win" && challengeIdx >= 0 && CHALLENGES[challengeIdx] && CHALLENGES[challengeIdx].bioFact)
+        ? CHALLENGES[challengeIdx].bioFact : "";
+      if (fact) { elBio.hidden = false; elBioText.textContent = fact; }
+      else { elBio.hidden = true; elBioText.textContent = ""; }
+    }
+    const btnRetry = $("toastRetry");
+    if (btnRetry) {
+      btnRetry.textContent = "再玩一次";
+      btnRetry.classList.toggle("primary", kind === "win" || kind === "lose");
+    }
+    const btnPlay = $("toastPlayback");
+    if (btnPlay) {
+      const canPlay = !!(hasRunTape() && (kind === "win" || kind === "lose"));
+      btnPlay.hidden = !canPlay;
+      btnPlay.classList.toggle("primary", canPlay);
+    }
+    if (elToastNext) {
+      elToastNext.hidden = !(kind === "win" && challengeIdx < CHALLENGES.length - 1);
+      elToastNext.classList.toggle("primary", false);
+    }
+    if (kind === "win") SFX.win();
+    else if (kind === "lose") SFX.lose();
+  }
+
+function hideToast() { elToast.hidden = true; }
+
+  function startChallenge(i, opts) {
+    const skipBrief = !!(opts && opts.skipBrief);
+    setRunning(false);
+    stopPlayback();
+    hideToast();
+    challengeIdx = i;
+    chResult = null;
+    runTape = null;
+    syncHudPlaybackBtn();
+    const c = CHALLENGES[i];
+    applyRuleString(c.rule, "challenge");
+    camX = 0; camY = 0; scale = 12;
+    setCells(c.start());
+    chState = { edits: 0, peak: live.size };
+    if (c.init) c.init(chState);
+    syncZoomSlider();
+    setDrawer(elListPanel, false);
+    // 再玩一次：直接回棋盤，不跳說明；選關／下一關仍開說明
+    setDrawer(elInfoPanel, !skipBrief);
+    setDrawer(elRulesPanel, false);
+    setChallengeHud(true);
+    elHudTitle.textContent = `第 ${i + 1} 關 · ${c.title}`;
+    const elHudGoal = $("hudGoal");
+    if (elHudGoal) {
+      const clear = (c.goalClear || c.goal || "").replace(/^通關條件[：:]\s*/, "");
+      elHudGoal.textContent = "通關條件：" + clear;
+    }
+    const locks = [];
+    if (c.lockRule) locks.push("🔒 本關鎖定規則");
+    if (c.lockEdit) locks.push("🔒 不能編輯細胞");
+    elHudLock.textContent = locks.join(" · ");
+    const elHudLimit = $("hudLimit");
+    if (elHudLimit) { elHudLimit.textContent = c.limitText || ""; elHudLimit.hidden = !c.limitText; }
+    renderChallengeInfo();
+    syncFeatureUnlocks();
+    applyLocks();
+    draw();
+    updateStats();
+    evaluateChallenge();
+    if (c.id === "coral" || c.id === "gosper-gun") fitAll();
+    syncBriefBtn();
+  }
+
+  function backToList() {
+    setRunning(false);
+    stopPlayback();
+    hideToast();
+    challengeIdx = -1;
+    chState = null;
+    chResult = null;
+    setChallengeHud(false);
+    updateHudBudget();
+    setDrawer(elInfoPanel, false);
+    setDrawer(elRulesPanel, false);
+    renderChallengeList();
+    setDrawer(elListPanel, true);
+    applyLocks();
+    syncBriefBtn();
+    syncFeatureUnlocks();
+  }
+
+  // 關卡 HUD：隨時顯示「還剩多少」操作／可放格子／代數（小朋友一眼看到額度）
+  function budgetChip(text, left, total) {
+    let cls = "budget-chip";
+    if (left <= 0) cls += " none";
+    else if (total > 0 && left <= Math.max(1, Math.ceil(total * 0.2))) cls += " low";
+    return `<span class="${cls}">${text}</span>`;
+  }
+  function updateHudBudget() {
+    const el = document.getElementById("hudBudget");
+    if (!el) return;
+    // 注意：本函式可能在 $ / appMode 初始化前被 updateStats() 呼叫，故不用 $ 與 currentChallenge()
+    let c = null;
+    try { c = (appMode === "challenge" && challengeIdx >= 0) ? CHALLENGES[challengeIdx] : null; }
+    catch (_) { c = null; } // 尚未初始化 → 視為非挑戰
+    if (!c || !chState) { el.hidden = true; el.innerHTML = ""; return; }
+    const chips = [];
+    const maxE = (c.maxEdits != null) ? c.maxEdits : Infinity;
+    if (Number.isFinite(maxE)) {
+      const left = Math.max(0, maxE - (chState.edits || 0));
+      chips.push(budgetChip(`✋ 還剩操作 ${left} / ${maxE}`, left, maxE));
+    }
+    const maxL = (c.maxLive != null) ? c.maxLive : Infinity;
+    if (Number.isFinite(maxL) && !c.lockEdit) {
+      if (live.size > maxL) chips.push(budgetChip(`🟩 活格 ${live.size}（上限 ${maxL}）`, 1, 0));
+      else {
+        const slots = maxL - live.size;
+        // 第 8 關（槍）不能加新格子：顯示活格數，不說「還可放」
+        if (c.id === "gosper-gun") chips.push(budgetChip(`🟩 活格 ${live.size} / ${maxL}`, 1, 0));
+        else chips.push(budgetChip(`🟩 還可放 ${slots} / ${maxL} 格`, 1, 0));
+      }
+    }
+    if (c.genLimit != null && Number.isFinite(c.genLimit)) {
+      const left = Math.max(0, c.genLimit - generation);
+      chips.push(budgetChip(`⏳ 還剩 ${left} / ${c.genLimit} 代`, left, c.genLimit));
+    }
+    el.innerHTML = chips.join("");
+    el.hidden = chips.length === 0;
+  }
+
+  function evaluateChallenge() {
+    if (appMode !== "challenge" || challengeIdx < 0 || !chState) return;
+    if (chResult) return;
+    const c = CHALLENGES[challengeIdx];
+    const r = c.check(chState) || {};
+    elHudProgress.textContent = r.progress || "";
+    updateHudBudget();
+    if (r.win) {
+      chResult = "win";
+      setRunning(false);
+      finalizeRunTape("win");
+      const prev = (best[c.id] && best[c.id].stars) || 0;
+      const stars = Math.max(1, r.stars || 1);
+      const isNew = stars > prev;
+      if (isNew) { best[c.id] = { stars }; saveBest(); }
+      renderChallengeList();
+      const why = r.why || c.winWhy || ("你達成了本關目標：" + (c.goalClear || c.goal || c.title));
+      showToast("win", "🎉 過關！", stars,
+        `${c.title}：獲得 ${stars} 顆星` + (isNew && prev ? "（刷新最佳紀錄）" : prev ? `（最佳 ${prev} 顆星）` : ""),
+        why);
+    } else if (r.lose) {
+      chResult = "lose";
+      setRunning(false);
+      finalizeRunTape("lose");
+      showToast("lose", "💥 挑戰失敗", 0, r.reason || "再試一次吧！");
+    }
+  }
+
+  function noteEdit() {
+    if (appMode === "challenge" && chState && !chResult) {
+      chState.edits++;
+      generation = 0; // 改過圖後必須再運行，才判定通關
+      runTape = null; // 改圖後舊過程作廢
+      syncHudPlaybackBtn();
+      evaluateChallenge();
+    }
+  }
+
+  function switchMode(mode) {
+    if (mode === appMode) return;
+    setRunning(false);
+    hideToast();
+    if (mode === "challenge") {
+      sandboxSnapshot = { live: new Set(live), generation, rule: ruleToString(), camX, camY, scale };
+      appMode = "challenge";
+      elModeChallenge.classList.add("active");
+      elModeSandbox.classList.remove("active");
+      elModeChallenge.setAttribute("aria-selected", "true");
+      elModeSandbox.setAttribute("aria-selected", "false");
+      elTotalStars.hidden = false;
+      backToList();
+    } else {
+      appMode = "sandbox";
+      challengeIdx = -1;
+      chState = null;
+      chResult = null;
+      elModeSandbox.classList.add("active");
+      elModeChallenge.classList.remove("active");
+      elModeSandbox.setAttribute("aria-selected", "true");
+      elModeChallenge.setAttribute("aria-selected", "false");
+      elTotalStars.hidden = true;
+      setDrawer(elListPanel, false);
+      setDrawer(elInfoPanel, false);
+      setDrawer(elRulesPanel, false);
+      setChallengeHud(false);
+      syncBriefBtn();
+      if (sandboxSnapshot) {
+        live = new Set(sandboxSnapshot.live);
+        generation = sandboxSnapshot.generation;
+        applyRuleString(sandboxSnapshot.rule, "restore");
+        camX = sandboxSnapshot.camX; camY = sandboxSnapshot.camY; scale = sandboxSnapshot.scale;
+      }
+      setRuleMsg("", "");
+      applyLocks();
+      syncZoomSlider();
+      draw();
+      updateStats();
+    }
+  }
+
+
+  const elRulesPanel = $("rulesPanel");
+  function syncBriefFreeze() {
+    const briefOpen = !!(elInfoPanel && !elInfoPanel.hidden);
+    document.body.classList.toggle("brief-open", briefOpen);
+    if (briefOpen) {
+      try { setRunning(false); } catch (_) {}
+      try { stopPlayback(); } catch (_) {}
+    }
+  }
+  function setDrawer(el, open) {
+    if (!el) return;
+    el.hidden = !open;
+    el.classList.toggle("open", open);
+    syncBriefFreeze();
+  }
+  $("btnToggleRules").addEventListener("click", () => {
+    const open = elRulesPanel.hidden;
+    setDrawer(elRulesPanel, open);
+    if (open) { setDrawer(elListPanel, false); }
+  });
+  $("btnCloseRules").addEventListener("click", () => setDrawer(elRulesPanel, false));
+
+  elModeSandbox.addEventListener("click", () => switchMode("sandbox"));
+  elModeChallenge.addEventListener("click", () => switchMode("challenge"));
+  const elBriefBtn = $("btnChallengeBrief");
+  function syncBriefBtn() {
+    if (!elBriefBtn) return;
+    elBriefBtn.hidden = !(appMode === "challenge" && challengeIdx >= 0);
+  }
+  if (elBriefBtn) elBriefBtn.addEventListener("click", () => {
+    if (challengeIdx < 0) return;
+    SFX.click();
+    setRunning(false);
+    renderChallengeInfo();
+    setDrawer(elRulesPanel, false);
+    setDrawer(elListPanel, false);
+    setDrawer(elInfoPanel, true);
+  });
+  const btnStartCh = $("btnStartChallenge");
+  if (btnStartCh) btnStartCh.addEventListener("click", () => {
+    try { SFX.click(); } catch (_) {}
+    // 只關說明、回到棋盤；真正開跑用下方「開始」鍵
+    setRunning(false);
+    setDrawer(elInfoPanel, false);
+    setDrawer(elListPanel, false);
+    setDrawer(elRulesPanel, false);
+    hideToast();
+  });
+  $("btnRetryChallenge").addEventListener("click", () => { if (challengeIdx >= 0) startChallenge(challengeIdx, { skipBrief: true }); });
+  $("btnBackToList").addEventListener("click", backToList);
+  $("toastRetry").addEventListener("click", () => { if (challengeIdx >= 0) startChallenge(challengeIdx, { skipBrief: true }); });
+  const btnToastDismiss = $("toastDismiss");
+  if (btnToastDismiss) btnToastDismiss.addEventListener("click", () => { try { SFX.click(); } catch (_) {} hideToast(); });
+  const btnToastPlayback = $("toastPlayback");
+  if (btnToastPlayback) btnToastPlayback.addEventListener("click", () => {
+    try { SFX.click(); } catch (_) {}
+    playRunTape();
+  });
+  const btnHudReplay = $("hudReplay");
+  if (btnHudReplay) btnHudReplay.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (challengeIdx < 0) return;
+    try { SFX.click(); } catch (_) {}
+    startChallenge(challengeIdx, { skipBrief: true });
+  });
+  const btnHudPlayback = $("hudPlayback");
+  if (btnHudPlayback) btnHudPlayback.addEventListener("click", (e) => {
+    e.stopPropagation();
+    try { SFX.click(); } catch (_) {}
+    playRunTape();
+  });
+  $("toastList").addEventListener("click", backToList);
+  elToastNext.addEventListener("click", () => {
+    if (challengeIdx >= 0 && challengeIdx < CHALLENGES.length - 1) startChallenge(challengeIdx + 1);
+  });
+  const btnHudNext = $("hudNext");
+  if (btnHudNext) btnHudNext.addEventListener("click", (e) => {
+    e.stopPropagation();
+    if (challengeIdx < 0 || challengeIdx >= CHALLENGES.length - 1) return;
+    try { SFX.click(); } catch (_) {}
+    startChallenge(challengeIdx + 1);
+  });
+
+
+  // 靜音開關＋首次手勢解鎖 AudioContext
+  SFX.syncBtn();
+  const btnMute = document.getElementById("btnMute");
+  if (btnMute) btnMute.addEventListener("click", () => SFX.toggle());
+  const unlockOnce = () => { SFX.unlock(); window.removeEventListener("pointerdown", unlockOnce, true); };
+  window.addEventListener("pointerdown", unlockOnce, true);
+
+
+  // ---------- 開場短片（略過／播完 → 選單） ----------
+  (function setupOpeningIntro() {
+    const splash = document.getElementById("splash");
+    const intro = document.getElementById("splashIntro");
+    const video = document.getElementById("openingClip");
+    const canvas = document.getElementById("openingFallback");
+    const titleCard = document.getElementById("introTitleCard");
+    const btnSkip = document.getElementById("introSkip");
+    const btnTap = document.getElementById("introTap");
+    if (!splash || !intro) return;
+
+    let done = false;
+    let fallbackTimer = null;
+    let fallbackRaf = 0;
+    let titleShown = false;
+
+    function showTitleSoon(delayMs) {
+      if (titleShown || !titleCard) return;
+      titleShown = true;
+      setTimeout(() => {
+        titleCard.classList.add("show");
+        titleCard.setAttribute("aria-hidden", "false");
+      }, Math.max(0, delayMs || 0));
+    }
+
+    // v34：開場音樂——自動播放被擋時顯示「點一下開啟音樂」
+    function refreshTapGate() {
+      if (!btnTap) return;
+      let show = false;
+      try { show = !done && !SFX.isMuted() && !SFX.audioRunning(); } catch (_) {}
+      btnTap.hidden = !show;
+    }
+    function startIntroMusic() {
+      try { SFX.setBgmScene("intro"); SFX.unlock(); } catch (_) {}
+      setTimeout(refreshTapGate, 250);
+    }
+
+    function finishIntro() {
+      if (done) return;
+      done = true;
+      if (btnTap) btnTap.hidden = true;
+      try { SFX.setBgmScene("play"); } catch (_) {}
+      try { if (video) { video.pause(); } } catch (_) {}
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+      if (fallbackRaf) { cancelAnimationFrame(fallbackRaf); fallbackRaf = 0; }
+      intro.classList.add("leaving");
+      setTimeout(() => {
+        intro.hidden = true;
+        splash.classList.remove("intro-active");
+        try { SFX.unlock(); } catch (_) {}
+      }, 420);
+    }
+
+    function runFallback() {
+      if (!canvas || done) return;
+      intro.classList.add("use-fallback");
+      const ctx = canvas.getContext("2d");
+      const resize = () => {
+        canvas.width = Math.max(320, window.innerWidth);
+        canvas.height = Math.max(320, window.innerHeight);
+      };
+      resize();
+      window.addEventListener("resize", resize, { once: true });
+      const particles = Array.from({ length: 90 }, () => ({
+        x: Math.random(), y: Math.random(),
+        z: 0.3 + Math.random() * 0.7,
+        v: 0.05 + Math.random() * 0.2,
+        gold: Math.random() > 0.45
+      }));
+      const cells = Array.from({ length: 36 }, () => ({
+        x: Math.random(), y: Math.random(),
+        s: 4 + Math.random() * 9,
+        p: Math.random() * Math.PI * 2,
+        sp: 0.4 + Math.random() * 1.1
+      }));
+      const t0 = performance.now();
+      showTitleSoon(3000);
+      const draw = (now) => {
+        if (done) return;
+        const w = canvas.width, hgt = canvas.height;
+        const t = (now - t0) / 1000;
+        ctx.fillStyle = "#061018";
+        ctx.fillRect(0, 0, w, hgt);
+        // DNA double helix
+        const cx = w * 0.5, top = hgt * 0.18, bot = hgt * 0.78, amp = Math.min(w, hgt) * 0.12;
+        for (let s = 0; s <= 1; s += 0.01) {
+          const y = top + (bot - top) * s;
+          const a = s * Math.PI * 8 + t * 1.2;
+          const x1 = cx + Math.sin(a) * amp;
+          const x2 = cx + Math.sin(a + Math.PI) * amp;
+          const fade = Math.min(1, t / 1.2) * (0.35 + 0.65 * Math.sin(s * Math.PI));
+          ctx.fillStyle = `rgba(46,196,182,${0.55 * fade})`;
+          ctx.fillRect(x1 - 3, y - 3, 6, 6);
+          ctx.fillStyle = `rgba(240,194,122,${0.5 * fade})`;
+          ctx.fillRect(x2 - 3, y - 3, 6, 6);
+          if (Math.floor(s * 100) % 6 === 0) {
+            ctx.strokeStyle = `rgba(255,247,232,${0.18 * fade})`;
+            ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+          }
+        }
+        // particles
+        particles.forEach((p, i) => {
+          const yy = (p.y + t * p.v * 0.08) % 1;
+          const x = (p.x + 0.02 * Math.sin(t * 0.7 + i)) * w;
+          const y = yy * hgt;
+          const r = 1.2 + p.z * 2.4;
+          const a = Math.min(1, t / 0.8) * (0.25 + 0.55 * p.z);
+          ctx.fillStyle = p.gold ? `rgba(240,194,122,${a})` : `rgba(46,196,182,${a})`;
+          ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+        });
+        // soft life cells
+        cells.forEach((c, i) => {
+          const pulse = 0.45 + 0.55 * Math.sin(t * c.sp + c.p);
+          const x = (c.x + 0.015 * Math.sin(t * 0.3 + i)) * w;
+          const y = (c.y + 0.012 * Math.cos(t * 0.25 + i)) * hgt;
+          const a = Math.min(1, t / 1.5) * pulse * 0.55;
+          ctx.fillStyle = `rgba(46,196,182,${a})`;
+          const sz = c.s * (0.7 + pulse * 0.5);
+          ctx.fillRect(x - sz / 2, y - sz / 2, sz, sz);
+        });
+        // author mark：NK 字母標（粒子聚攏）
+        if (t > 2.6) {
+          const kReveal = Math.min(1, (t - 2.6) / 2.0);
+          const ease = kReveal * kReveal * (3 - 2 * kReveal);
+          const sx = w * 0.5, sy = hgt * 0.78, R = Math.min(w, hgt) * 0.11;
+          ctx.save();
+          ctx.globalAlpha = 0.35 + 0.65 * ease;
+          ctx.strokeStyle = "rgba(46,196,182,0.9)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(sx, sy, R, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "rgba(240,194,122,0.85)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(sx, sy, R - 6, 0, Math.PI * 2);
+          ctx.stroke();
+          // soft particles around ring
+          for (let i = 0; i < 40; i++) {
+            const a = (i / 40) * Math.PI * 2 + t * 0.4;
+            const rr = R * (0.7 + 0.35 * (1 - ease));
+            const px = sx + Math.cos(a) * rr * (1.15 - 0.25 * ease);
+            const py = sy + Math.sin(a) * rr * (1.15 - 0.25 * ease);
+            ctx.fillStyle = i % 2 ? `rgba(240,194,122,${0.35 + 0.45 * ease})` : `rgba(46,196,182,${0.3 + 0.4 * ease})`;
+            ctx.fillRect(px - 1.5, py - 1.5, 3, 3);
+          }
+          ctx.fillStyle = "#fff7e8";
+          ctx.font = '800 ' + Math.floor(R * 0.95) + 'px "Avenir Next", "Segoe UI", system-ui, sans-serif';
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("NK", sx, sy + 1);
+          ctx.restore();
+        }
+        fallbackRaf = requestAnimationFrame(draw);
+      };
+      fallbackRaf = requestAnimationFrame(draw);
+      fallbackTimer = setTimeout(finishIntro, 6800);
+    }
+
+    function tryPlayVideo() {
+      if (!video) { runFallback(); return; }
+      const onFail = () => { if (!done) runFallback(); };
+      video.addEventListener("error", onFail, { once: true });
+      video.addEventListener("ended", () => finishIntro(), { once: true });
+      // v34：短片卡住（無法解碼／一直不動）時改用 canvas 後備動畫
+      let lastT = -1;
+      let stalls = 0;
+      const stallWatch = setInterval(() => {
+        if (done || intro.classList.contains("use-fallback") || (video && video.ended)) { clearInterval(stallWatch); return; }
+        if (v_currentTime() === lastT) {
+          stalls++;
+          if (stalls >= 3) { clearInterval(stallWatch); onFail(); }
+        } else {
+          stalls = 0;
+          lastT = v_currentTime();
+        }
+      }, 1000);
+      function v_currentTime() { return video ? Math.round(video.currentTime * 10) : 0; }
+      video.addEventListener("timeupdate", () => {
+        if (video.duration && video.currentTime > video.duration * 0.55) showTitleSoon(0);
+      });
+      const p = video.play();
+      if (p && typeof p.then === "function") {
+        p.then(() => {
+          showTitleSoon(4500);
+          try { SFX.unlock(); } catch (_) {}
+        }).catch(() => onFail());
+      } else {
+        // older browsers
+        setTimeout(() => {
+          if (video.readyState < 2) onFail();
+          else showTitleSoon(4500);
+        }, 800);
+      }
+    }
+
+    if (btnSkip) btnSkip.addEventListener("click", (e) => {
+      e.stopPropagation();
+      try { SFX.click(); } catch (_) {}
+      finishIntro();
+    });
+    if (btnTap) btnTap.addEventListener("click", (e) => {
+      e.stopPropagation();
+      startIntroMusic();
+      btnTap.hidden = true;
+    });
+    // 開場期間任何點擊／按鍵都可解鎖音樂（不略過短片）
+    const introGesture = () => {
+      if (intro.hidden) done = true; // 本 session 已看過開場：不再切回開場音量
+      if (done) {
+        window.removeEventListener("pointerdown", introGesture, true);
+        window.removeEventListener("keydown", introGesture, true);
+        return;
+      }
+      startIntroMusic();
+    };
+    window.addEventListener("pointerdown", introGesture, true);
+    window.addEventListener("keydown", introGesture, true);
+
+    // If splash already dismissed this session, skip intro entirely
+    try {
+      if (sessionStorage.getItem("lifeBoardSplashSeen") === "1") {
+        intro.hidden = true;
+        splash.classList.remove("intro-active");
+        return;
+      }
+    } catch (_) {}
+
+    startIntroMusic();
+    tryPlayVideo();
+  })();
+
+
+  // 啟動畫面
+  const elSplash = $("splash");
+  function dismissSplash(goChallenge) {
+    if (!elSplash || elSplash.hidden) return;
+    elSplash.hidden = true;
+    elSplash.setAttribute("aria-hidden", "true");
+    elSplash.style.display = "none";
+    elSplash.style.pointerEvents = "none";
+    try { sessionStorage.setItem("lifeBoardSplashSeen", "1"); } catch (_) {}
+    if (goChallenge) switchMode("challenge");
+  }
+  if (elSplash) {
+    try {
+      if (sessionStorage.getItem("lifeBoardSplashSeen") === "1") {
+        elSplash.hidden = true;
+        elSplash.style.display = "none";
+        elSplash.style.pointerEvents = "none";
+      }
+    } catch (_) {}
+    $("splashEnter").addEventListener("click", () => { try { SFX.click(); } catch (_) {} dismissSplash(false); });
+    $("splashChallenge").addEventListener("click", () => { try { SFX.click(); } catch (_) {} dismissSplash(true); });
+  }
+
+
+  // PWA service worker
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").then((reg) => {
+        try { reg.update(); } catch (_) {}
+      }).catch(() => {});
+      navigator.serviceWorker.addEventListener("message", (ev) => {
+        if (!ev.data || ev.data.type !== "life-board-sw-updated") return;
+        const k = "lifeBoardSwReload:" + (ev.data.cache || "");
+        try { if (sessionStorage.getItem(k) === "1") return; sessionStorage.setItem(k, "1"); } catch (_) { return; }
+        location.reload();
+      });
+    });
+  }
+
+  // 開局放一個滑翔機
+  syncZoomSlider();
+  resize();
+  applyLocks();
+  placePattern("glider");
+})();
+</script>
+</body>
+</html>
